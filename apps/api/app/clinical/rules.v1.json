@@ -1,0 +1,94 @@
+{
+  "version": "1.0",
+  "rules": [
+    {
+      "id": "BP_HIGH",
+      "name": "High Blood Pressure in Pregnancy",
+      "conditions": [
+        {"field": "bp_systolic", "operator": ">=", "value": 140, "beneficiary_type": ["PREGNANT_WOMAN"]},
+        {"field": "bp_diastolic", "operator": ">=", "value": 90, "beneficiary_type": ["PREGNANT_WOMAN"]}
+      ],
+      "severity": "WARNING",
+      "message_key": "alert.bp_high",
+      "referral_advised": true,
+      "version": "1.0"
+    },
+    {
+      "id": "BP_SEVERE",
+      "name": "Severe Hypertension",
+      "conditions": [
+        {"field": "bp_systolic", "operator": ">=", "value": 160},
+        {"field": "bp_diastolic", "operator": ">=", "value": 110}
+      ],
+      "severity": "URGENT",
+      "message_key": "alert.bp_severe",
+      "referral_advised": true,
+      "version": "1.0"
+    },
+    {
+      "id": "BP_HIGH_SYMPTOMS",
+      "name": "High BP with Danger Signs",
+      "conditions": [
+        {"field": "bp_systolic", "operator": ">=", "value": 140},
+        {"field": "symptoms", "operator": "contains_any", "value": ["headache", "blurred_vision", "swelling", "dizziness"]}
+      ],
+      "severity": "URGENT",
+      "message_key": "alert.bp_high_symptoms",
+      "referral_advised": true,
+      "version": "1.0"
+    },
+    {
+      "id": "HB_SEVERE",
+      "name": "Severe Anaemia",
+      "conditions": [
+        {"field": "hemoglobin", "operator": "<", "value": 7}
+      ],
+      "severity": "URGENT",
+      "message_key": "alert.hb_severe",
+      "referral_advised": true,
+      "version": "1.0"
+    },
+    {
+      "id": "HB_ANAEMIA",
+      "name": "Anaemia in Pregnancy",
+      "conditions": [
+        {"field": "hemoglobin", "operator": "<=", "value": 10.9, "beneficiary_type": ["PREGNANT_WOMAN"]},
+        {"field": "hemoglobin", "operator": ">=", "value": 7, "beneficiary_type": ["PREGNANT_WOMAN"]}
+      ],
+      "severity": "WARNING",
+      "message_key": "alert.hb_anaemia",
+      "version": "1.0"
+    },
+    {
+      "id": "ANC_MISSED",
+      "name": "ANC Visit Overdue",
+      "conditions": [
+        {"field": "days_since_last_anc", "operator": ">", "value": 7, "beneficiary_type": ["PREGNANT_WOMAN"]}
+      ],
+      "severity": "WARNING",
+      "message_key": "alert.anc_missed",
+      "version": "1.0"
+    },
+    {
+      "id": "VACCINE_OVERDUE",
+      "name": "Vaccine Overdue",
+      "conditions": [
+        {"field": "vaccine_overdue", "operator": "=", "value": true}
+      ],
+      "severity": "WARNING",
+      "message_key": "alert.vaccine_overdue",
+      "version": "1.0"
+    },
+    {
+      "id": "DANGER_SIGNS",
+      "name": "Obstetric Danger Signs",
+      "conditions": [
+        {"field": "symptoms", "operator": "contains_any", "value": ["bleeding", "convulsions", "reduced_fetal_movement", "fever", "severe_headache", "vision_changes"]}
+      ],
+      "severity": "URGENT",
+      "message_key": "alert.danger_signs",
+      "referral_advised": true,
+      "version": "1.0"
+    }
+  ]
+}

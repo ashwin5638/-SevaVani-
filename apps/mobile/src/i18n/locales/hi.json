@@ -1,0 +1,69 @@
+{
+  "app": {
+    "name": "सेवा वाणी",
+    "tagline": "वॉयस फील्ड असिस्टेंट"
+  },
+  "common": {
+    "loading": "लोड हो रहा है...",
+    "retry": "पुनः प्रयास करें",
+    "cancel": "रद्द करें",
+    "confirm": "पुष्टि करें",
+    "save": "सेव करें",
+    "edit": "संपादित करें",
+    "delete": "हटाएं",
+    "back": "वापस",
+    "next": "अगला",
+    "done": "पूर्ण",
+    "close": "बंद करें",
+    "yes": "हाँ",
+    "no": "नहीं"
+  },
+  "auth": {
+    "login": "लॉगिन",
+    "enterPhone": "अपना फोन नंबर दर्ज करें",
+    "sendOTP": "OTP भेजें",
+    "enterOTP": "OTP दर्ज करें",
+    "verifyOTP": "OTP सत्यापित करें",
+    "otpSent": "{{phone}} पर OTP भेजा गया"
+  },
+  "home": {
+    "welcome": "स्वागत है, {{name}}!",
+    "todayVisits": "आज के दौरे",
+    "tapToRecord": "वॉयस नोट रिकॉर्ड करने के लिए टैप करें",
+    "recording": "रिकॉर्डिंग हो रही है...",
+    "noVisits": "आज कोई दौरा निर्धारित नहीं है"
+  },
+  "record": {
+    "startRecording": "रिकॉर्डिंग शुरू करें",
+    "stopRecording": "रिकॉर्डिंग रोकें",
+    "recordingTime": "रिकॉर्डिंग: {{time}}",
+    "maxDuration": "अधिकतम 60 सेकंड",
+    "uploading": "अपलोड हो रहा है...",
+    "uploadFailed": "अपलोड विफल। पुनः प्रयास करने के लिए टैप करें।",
+    "retryUpload": "पुनः अपलोड करें"
+  },
+  "review": {
+    "processing": "प्रोसेसिंग...",
+    "transcribing": "ट्रांसक्रिप्शन हो रहा है...",
+    "extracting": "विवरण निकाले जा रहे हैं...",
+    "readyForReview": "समीक्षा के लिए तैयार",
+    "confirmDetails": "विवरण की पुष्टि करें",
+    "editDetails": "विवरण संपादित करें",
+    "confidenceHigh": "उच्च विश्वास",
+    "confidenceMedium": "मध्यम विश्वास",
+    "confidenceLow": "कम विश्वास - कृपया सत्यापित करें"
+  },
+  "alerts": {
+    "highRiskAlert": "उच्च जोखिम अलर्ट",
+    "alertTitle": "अलर्ट",
+    "acknowledge": "स्वीकार करें",
+    "referralAdvised": "रेफरल की सलाह",
+    "bpHigh": "उच्च रक्तचाप का पता चला",
+    "bpSevere": "गंभीर उच्च रक्तचाप - तत्काल रेफरल",
+    "hbSevere": "गंभीर एनीमिया - तत्काल रेफरल",
+    "hbAnaemia": "एनीमिया का पता चला",
+    "dangerSigns": "खतरे के संकेत - तत्काल रेफरल",
+    "vaccineOverdue": "टीका देय",
+    "ancMissed": "एएनसी विजिट छूटी"
+  }
+}

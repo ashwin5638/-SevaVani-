@@ -1,0 +1,121 @@
+{
+  "app": {
+    "name": "SevaVani",
+    "tagline": "Voice Field Assistant"
+  },
+  "common": {
+    "loading": "Loading...",
+    "retry": "Retry",
+    "cancel": "Cancel",
+    "confirm": "Confirm",
+    "save": "Save",
+    "edit": "Edit",
+    "delete": "Delete",
+    "back": "Back",
+    "next": "Next",
+    "done": "Done",
+    "close": "Close",
+    "yes": "Yes",
+    "no": "No"
+  },
+  "auth": {
+    "login": "Login",
+    "enterPhone": "Enter your phone number",
+    "sendOTP": "Send OTP",
+    "enterOTP": "Enter OTP",
+    "verifyOTP": "Verify OTP",
+    "otpSent": "OTP sent to {{phone}}"
+  },
+  "home": {
+    "welcome": "Welcome, {{name}}!",
+    "todayVisits": "Today's Visits",
+    "tapToRecord": "Tap to record voice note",
+    "recording": "Recording...",
+    "noVisits": "No visits scheduled today"
+  },
+  "record": {
+    "startRecording": "Start Recording",
+    "stopRecording": "Stop Recording",
+    "recordingTime": "Recording: {{time}}",
+    "maxDuration": "Max 60 seconds",
+    "uploading": "Uploading...",
+    "uploadFailed": "Upload failed. Tap to retry.",
+    "retryUpload": "Retry Upload"
+  },
+  "review": {
+    "processing": "Processing...",
+    "transcribing": "Transcribing...",
+    "extracting": "Extracting details...",
+    "readyForReview": "Ready for Review",
+    "confirmDetails": "Confirm Details",
+    "editDetails": "Edit Details",
+    "confidenceHigh": "High Confidence",
+    "confidenceMedium": "Medium Confidence",
+    "confidenceLow": "Low Confidence - Please Verify"
+  },
+  "alerts": {
+    "highRiskAlert": "High Risk Alert",
+    "alertTitle": "Alert",
+    "acknowledge": "Acknowledge",
+    "referralAdvised": "Referral Advised",
+    "bpHigh": "High Blood Pressure detected",
+    "bpSevere": "Severe Hypertension - Immediate Referral",
+    "hbSevere": "Severe Anaemia - Immediate Referral",
+    "hbAnaemia": "Anaemia detected",
+    "dangerSigns": "Danger Signs - Immediate Referral",
+    "vaccineOverdue": "Vaccine Overdue",
+    "ancMissed": "ANC Visit Missed"
+  },
+  "households": {
+    "title": "Households",
+    "ward": "Ward {{ward}}",
+    "headOfHousehold": "Head: {{name}}",
+    "beneficiaries": "{{count}} beneficiaries"
+  },
+  "beneficiary": {
+    "mchCard": "MCH Card",
+    "ancVisits": "ANC Visits",
+    "vaccinations": "Vaccinations",
+    "bpTrend": "BP Trend",
+    "pregnant": "Pregnant Woman",
+    "lactating": "Lactating Mother",
+    "infant": "Infant",
+    "child": "Child"
+  },
+  "tasks": {
+    "title": "Tasks",
+    "dueVisits": "Due Visits",
+    "dueVaccines": "Due Vaccines",
+    "overdue": "Overdue by {{days}} days",
+    "dueToday": "Due Today",
+    "dueTomorrow": "Due Tomorrow"
+  },
+  "ask": {
+    "title": "Ask a Question",
+    "tapToAsk": "Tap and ask a question",
+    "listening": "Listening...",
+    "processing": "Processing...",
+    "answer": "Answer"
+  },
+  "summary": {
+    "title": "Shift Summary",
+    "generate": "Generate Summary",
+    "visits": "Total Visits: {{count}}",
+    "vaccines": "Vaccines Given: {{count}}",
+    "alerts": "Alerts Raised: {{count}}",
+    "urgentAlerts": "Urgent Alerts: {{count}}",
+    "downloadPDF": "Download PDF"
+  },
+  "settings": {
+    "title": "Settings",
+    "language": "Language",
+    "voiceSpeed": "Voice Speed",
+    "notifications": "Notifications",
+    "about": "About"
+  },
+  "network": {
+    "offline": "No internet connection",
+    "reconnecting": "Reconnecting...",
+    "online": "Online"
+  }
+}

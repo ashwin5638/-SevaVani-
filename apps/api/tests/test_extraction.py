@@ -1,0 +1,49 @@
+import pytest
+from app.schemas.extraction import ExtractedVisit, BP, NextVisit
+
+
+def test_extracted_visit_validation():
+    data = {
+        "beneficiary_name": "Lakshmi",
+        "ward": "4",
+        "beneficiary_type": "PREGNANT_WOMAN",
+        "gestation_weeks": 28,
+        "bp": {"systolic": 140, "diastolic": 90},
+        "hemoglobin": 11.2,
+        "weight_kg": 55.5,
+        "symptoms": ["dizziness"],
+        "ifa_tablets_given": 30,
+        "vaccines_given": ["TT1"],
+        "counselling": ["IFA compliance", "danger signs"],
+        "next_visit": {"relative": "Friday"},
+        "field_confidence": {"beneficiary_name": 0.9, "bp": 0.8},
+    }
+    extracted = ExtractedVisit.model_validate(data)
+    assert extracted.beneficiary_name == "Lakshmi"
+    assert extracted.bp.systolic == 140
+    assert extracted.next_visit.relative == "Friday"
+
+
+def test_extracted_visit_to_visit_dict():
+    extracted = ExtractedVisit(
+        gestation_weeks=28,
+        bp=BP(systolic=140, diastolic=90),
+        hemoglobin=11.2,
+        symptoms=["dizziness"],
+        ifa_tablets_given=30,
+        vaccines_given=["TT1"],
+        next_visit=NextVisit(relative="Friday"),
+    )
+    visit_dict = extracted.to_visit_dict()
+    assert visit_dict["gestation_weeks"] == 28
+    assert visit_dict["bp_systolic"] == 140
+    assert visit_dict["bp_diastolic"] == 90
+    assert visit_dict["next_visit_relative"] == "Friday"
+
+
+def test_invalid_bp():
+    with pytest.raises(ValueError):
+        ExtractedVisit(bp={"systolic": 50, "diastolic": 90})  # systolic too low
+
+    with pytest.raises(ValueError):
+        ExtractedVisit(bp={"systolic": 140, "diastolic": 300})  # diastolic too high
