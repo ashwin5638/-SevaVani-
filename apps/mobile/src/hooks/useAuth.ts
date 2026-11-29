@@ -1,7 +1,7 @@
 import { create } from "zustand";
 import { persist, createJSONStorage } from "zustand/middleware";
 import AsyncStorage from "@react-native-async-storage/async-storage";
-import { api } from "@/api/client";
+import { api, setAuthHandlers } from "@/api/client";
 
 interface Worker {
   id: string;
@@ -92,6 +92,12 @@ export const useAuthStore = create<AuthState>()(
     }
   )
 );
+
+setAuthHandlers({
+  getAccessToken: () => useAuthStore.getState().accessToken,
+  refreshAccessToken: () => useAuthStore.getState().refreshAccessToken(),
+  logout: () => useAuthStore.getState().logout(),
+});
 
 export const useAuth = () => {
   const { worker, accessToken, isAuthenticated, login, logout, initializeAuth, refreshAccessToken, setWorker } =

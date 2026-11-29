@@ -1,13 +1,37 @@
-import axios, { AxiosError, AxiosInstance, InternalAxiosRequestConfig } from "axios";
-import { useAuthStore } from "@/hooks/useAuth";
+import axios, { AxiosError, AxiosInstance, AxiosRequestConfig, AxiosResponse, InternalAxiosRequestConfig } from "axios";
 
 const API_URL = process.env.EXPO_PUBLIC_API_URL || "http://10.0.2.2:8000";
 
-class ApiClient {
-  private client: AxiosInstance;
+interface AuthHandlers {
+  getAccessToken: () => string | null;
+  refreshAccessToken: () => Promise<void>;
+  logout: () => void;
+}
 
-  constructor() {
-    this.client = axios.create({
+let authHandlers: AuthHandlers = {
+  getAccessToken: () => null,
+  refreshAccessToken: async () => {
+    throw new Error("Auth handlers not initialized");
+  },
+  logout: () => {},
+};
+
+export function setAuthHandlers(handlers: AuthHandlers) {
+  authHandlers = handlers;
+}
+
+class ApiClient {
+  private client: AxiosInstance | null = null;
+
+  private getClient(): AxiosInstance {
+    if (this.client) return this.client;
+
+    const axiosLib = typeof axios?.create === "function" ? axios : (axios as { default?: typeof axios })?.default;
+    if (!axiosLib || typeof axiosLib.create !== "function") {
+      throw new Error("Axios create() is unavailable");
+    }
+
+    const instance = axiosLib.create({
       baseURL: `${API_URL}/api`,
       timeout: 30000,
       headers: {
@@ -15,9 +39,9 @@ class ApiClient {
       },
     });
 
-    this.client.interceptors.request.use(
+    instance.interceptors.request.use(
       (config: InternalAxiosRequestConfig) => {
-        const accessToken = useAuthStore.getState().accessToken;
+        const accessToken = authHandlers.getAccessToken();
         if (accessToken && config.headers) {
           config.headers.Authorization = `Bearer ${accessToken}`;
         }
@@ -26,23 +50,23 @@ class ApiClient {
       (error) => Promise.reject(error)
     );
 
-    this.client.interceptors.response.use(
+    instance.interceptors.response.use(
       (response) => response,
       async (error: AxiosError) => {
-        const originalRequest = error.config as InternalAxiosRequestConfig & { _retry?: boolean };
+        const originalRequest = error.config as (InternalAxiosRequestConfig & { _retry?: boolean }) | undefined;
 
-        if (error.response?.status === 401 && !originalRequest._retry) {
+        if (error.response?.status === 401 && originalRequest && !originalRequest._retry) {
           originalRequest._retry = true;
 
           try {
-            await useAuthStore.getState().refreshAccessToken();
-            const newAccessToken = useAuthStore.getState().accessToken;
+            await authHandlers.refreshAccessToken();
+            const newAccessToken = authHandlers.getAccessToken();
             if (newAccessToken && originalRequest.headers) {
               originalRequest.headers.Authorization = `Bearer ${newAccessToken}`;
             }
-            return this.client(originalRequest);
+            return instance(originalRequest);
           } catch {
-            useAuthStore.getState().logout();
+            authHandlers.logout();
             return Promise.reject(error);
           }
         }
@@ -50,13 +74,30 @@ class ApiClient {
         return Promise.reject(error);
       }
     );
+
+    this.client = instance;
+    return instance;
   }
 
-  get = this.client.get.bind(this.client);
-  post = this.client.post.bind(this.client);
-  put = this.client.put.bind(this.client);
-  patch = this.client.patch.bind(this.client);
-  delete = this.client.delete.bind(this.client);
+  get<T = any, R = AxiosResponse<T>, D = any>(url: string, config?: AxiosRequestConfig<D>): Promise<R> {
+    return this.getClient().get<T, R, D>(url, config);
+  }
+
+  post<T = any, R = AxiosResponse<T>, D = any>(url: string, data?: D, config?: AxiosRequestConfig<D>): Promise<R> {
+    return this.getClient().post<T, R, D>(url, data, config);
+  }
+
+  put<T = any, R = AxiosResponse<T>, D = any>(url: string, data?: D, config?: AxiosRequestConfig<D>): Promise<R> {
+    return this.getClient().put<T, R, D>(url, data, config);
+  }
+
+  patch<T = any, R = AxiosResponse<T>, D = any>(url: string, data?: D, config?: AxiosRequestConfig<D>): Promise<R> {
+    return this.getClient().patch<T, R, D>(url, data, config);
+  }
+
+  delete<T = any, R = AxiosResponse<T>, D = any>(url: string, config?: AxiosRequestConfig<D>): Promise<R> {
+    return this.getClient().delete<T, R, D>(url, config);
+  }
 }
 
 export const api = new ApiClient();
