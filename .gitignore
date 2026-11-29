@@ -55,3 +55,5 @@ apps/api/openapi.json
 # Backups
 backup_*.sql
 backups/
+# Hallmark design artifacts
+.hallmark/
