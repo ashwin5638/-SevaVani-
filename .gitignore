@@ -1,0 +1,57 @@
+# Dependencies
+node_modules/
+.pnp
+.pnp.js
+
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+.venv/
+venv/
+.env
+uv.lock
+
+# Build outputs
+dist/
+build/
+*.egg-info/
+*.apk
+*.aab
+
+# Expo
+.expo/
+dist/
+
+# IDE
+.idea/
+.vscode/
+*.swp
+*.swo
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Logs
+*.log
+npm-debug.log*
+
+# Test coverage
+coverage/
+.nyc_output/
+
+# Database
+*.sqlite
+*.db
+
+# Docker
+docker-compose.override.yml
+
+# Generated
+apps/mobile/src/api/generated/
+apps/api/openapi.json
+
+# Backups
+backup_*.sql
+backups/
