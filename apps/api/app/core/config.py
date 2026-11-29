@@ -2,6 +2,7 @@ from pydantic_settings import BaseSettings, SettingsConfigDict
 from pydantic import Field
 from typing import Optional
 import json
+import os
 
 
 class Settings(BaseSettings):
@@ -39,6 +40,10 @@ class Settings(BaseSettings):
     s3_access_key: str = Field(default="minioadmin", alias="S3_ACCESS_KEY")
     s3_secret_key: str = Field(default="minioadmin", alias="S3_SECRET_KEY")
 
+    # Local storage fallback (for dev without MinIO)
+    local_storage_path: str = Field(default="./local-storage", alias="LOCAL_STORAGE_PATH")
+    use_local_storage: bool = Field(default=False, alias="USE_LOCAL_STORAGE")
+
     # AI Providers
     groq_api_key: Optional[str] = Field(default=None, alias="GROQ_API_KEY")
     groq_stt_model: str = Field(default="whisper-large-v3", alias="GROQ_STT_MODEL")
@@ -56,5 +61,15 @@ class Settings(BaseSettings):
             return json.loads(self.firebase_service_account)
         return None
 
+    @property
+    def effective_storage_backend(self) -> str:
+        """Return 's3' or 'local' based on config."""
+        if self.use_local_storage or self.app_env == "development":
+            return "local"
+        return "s3"
+
 
 settings = Settings()
+
+# Ensure local storage directory exists
+os.makedirs(settings.local_storage_path, exist_ok=True)

@@ -55,3 +55,39 @@ async def send_push_notification(worker_id: str, title: str, body: str, data: di
             logger.info("fcm_sent", worker_id=worker_id, response=response)
         except Exception as e:
             logger.error("fcm_failed", worker_id=worker_id, token=token[:10], error=str(e))
+
+
+async def send_alert_notification(db, alert):
+    """Send push notification for an alert. Called from visit_service."""
+    from app.db.models.worker import DeviceToken
+    from app.db.models.beneficiary import Beneficiary
+    from sqlalchemy import select
+
+    # Get the worker_id from the alert's visit/beneficiary
+    from app.db.models.visit import Visit
+    visit = await db.execute(select(Visit).where(Visit.id == alert.visit_id))
+    visit = visit.scalar_one_or_none()
+    if not visit:
+        return
+
+    worker_id = visit.worker_id
+
+    # Create notification content based on alert severity
+    severity_labels = {
+        "info": "Information",
+        "warning": "Warning",
+        "critical": "Critical Alert"
+    }
+    title = f"SevaVani: {severity_labels.get(alert.severity.value, 'Alert')}"
+    body = alert.message_key  # This should be translated on the client
+
+    await send_push_notification(
+        worker_id=str(worker_id),
+        title=title,
+        body=body,
+        data={
+            "alert_id": str(alert.id),
+            "severity": alert.severity.value,
+            "type": "alert"
+        }
+    )

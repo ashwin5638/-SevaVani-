@@ -3,7 +3,7 @@ import { View, Text, TextInput, TouchableOpacity, StyleSheet, Alert, ActivityInd
 import { useRouter } from "expo-router";
 import { useTranslation } from "react-i18next";
 import { api } from "@/api/client";
-import { useAuth } from "@/features/auth/useAuth";
+import { useAuth } from "@/hooks/useAuth";
 
 export default function LoginScreen() {
   const router = useRouter();

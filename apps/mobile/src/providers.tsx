@@ -1,5 +1,4 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { ReactQueryDevtools } from "@tanstack/react-query-devtools";
 import { I18nextProvider } from "react-i18next";
 import i18n from "@/i18n";
 import { ReactNode } from "react";
@@ -19,7 +18,6 @@ export function Providers({ children }: { children: ReactNode }) {
     <QueryClientProvider client={queryClient}>
       <I18nextProvider i18n={i18n}>
         {children}
-        <ReactQueryDevtools initialIsOpen={false} />
       </I18nextProvider>
     </QueryClientProvider>
   );

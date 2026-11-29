@@ -2,7 +2,7 @@ from celery import chain, group
 from app.pipeline.celery_app import celery_app
 from app.pipeline.providers.stt.factory import get_stt_provider
 from app.pipeline.providers.llm.claude import ClaudeExtractor
-from app.pipeline.providers.storage.s3 import get_s3_client
+from app.pipeline.providers.storage.s3 import get_storage
 from app.core.config import settings
 from app.db.session import async_session_maker
 from app.db.models.voice_note import VoiceNote, VoiceNoteStatus
@@ -35,10 +35,16 @@ async def _process_voice_note(note_id: uuid.UUID):
             await db.flush()
 
             stt = get_stt_provider()
-            s3 = get_s3_client()
-            key = voice_note.audio_url.replace(f"{settings.s3_endpoint}/{settings.s3_bucket}/", "")
-            response = s3.get_object(Bucket=settings.s3_bucket, Key=key)
-            audio_bytes = response["Body"].read()
+            storage = get_storage()
+            
+            # Extract key from audio_url (works for both S3 and local)
+            if voice_note.audio_url.startswith("file://"):
+                key = voice_note.audio_url.replace(f"file://{settings.local_storage_path}/{settings.s3_bucket}/", "")
+            else:
+                key = voice_note.audio_url.replace(f"{settings.s3_endpoint}/{settings.s3_bucket}/", "")
+            
+            response = storage.get_object(Bucket=settings.s3_bucket, Key=key)
+            audio_bytes = response["Body"]
 
             transcript_result = await stt.transcribe(
                 audio_bytes,

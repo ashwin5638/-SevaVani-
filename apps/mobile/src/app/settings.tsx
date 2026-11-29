@@ -1,6 +1,6 @@
 import { View, Text, TouchableOpacity, StyleSheet, Switch, Alert } from "react-native";
 import { useTranslation } from "react-i18next";
-import { useAuth } from "@/features/auth/useAuth";
+import { useAuth } from "@/hooks/useAuth";
 import i18n from "@/i18n";
 
 const LANGUAGES = [

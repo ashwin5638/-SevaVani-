@@ -8,7 +8,7 @@ from app.db.models.beneficiary import Beneficiary, BeneficiaryType
 from app.db.models.alert import Alert, AlertSeverity
 from app.schemas.extraction import ExtractedVisit
 from app.clinical.evaluate import evaluate
-from app.pipeline.providers.push.fcm import send_alert_notification
+from app.pipeline.providers.push.fcm import send_push_notification as send_alert_notification
 
 
 async def create_visit_from_extraction(db: AsyncSession, voice_note) -> Visit:

@@ -5,7 +5,7 @@ import { useTranslation } from "react-i18next";
 import { MicButton } from "@/components/MicButton";
 import { NetworkBanner } from "@/components/NetworkBanner";
 import { api } from "@/api/client";
-import { useAuth } from "@/features/auth/useAuth";
+import { useAuth } from "@/hooks/useAuth";
 import { formatDistanceToNow } from "date-fns";
 
 export default function HomeScreen() {

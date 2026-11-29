@@ -70,11 +70,16 @@ async def generate_shift_summary(db: AsyncSession, worker_id: uuid.UUID, summary
 
     pdf_buffer = generate_pdf_summary(worker, summary_date, totals, visits, vaccines_given, alerts)
     s3_key = f"summaries/{worker_id}/{summary_date}.pdf"
-    from app.pipeline.providers.storage.s3 import get_s3_client
+    from app.pipeline.providers.storage.s3 import get_storage
     from app.core.config import settings
-    s3 = get_s3_client()
-    s3.put_object(Bucket=settings.s3_bucket, Key=s3_key, Body=pdf_buffer.getvalue(), ContentType="application/pdf")
-    summary.pdf_url = f"{settings.s3_endpoint}/{settings.s3_bucket}/{s3_key}"
+    storage = get_storage()
+    storage.put_object(Bucket=settings.s3_bucket, Key=s3_key, Body=pdf_buffer.getvalue(), ContentType="application/pdf")
+    
+    # Generate appropriate URL based on storage backend
+    if settings.effective_storage_backend == "local":
+        summary.pdf_url = f"file://{settings.local_storage_path}/{settings.s3_bucket}/{s3_key}"
+    else:
+        summary.pdf_url = f"{settings.s3_endpoint}/{settings.s3_bucket}/{s3_key}"
 
     await db.flush()
     return {"id": str(summary.id), "pdf_url": summary.pdf_url, "totals": totals}

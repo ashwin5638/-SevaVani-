@@ -146,8 +146,8 @@ export default function ReviewScreen() {
           </>
         )}
       </ScrollView>
-    );
-  };
+    </View>
+  );
 }
 
 function renderField(label: string, value: string | null, t: any) {

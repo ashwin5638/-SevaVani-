@@ -9,7 +9,7 @@ from app.core.deps import get_db, get_current_worker
 from app.db.models.voice_note import VoiceNote, VoiceNoteStatus
 from app.db.models.worker import Worker
 from app.schemas.voice_note import VoiceNoteUploadInit, VoiceNoteStatusResponse, VoiceNoteConfirmRequest, VoiceNoteListResponse
-from app.pipeline.providers.storage.s3 import get_s3_client
+from app.pipeline.providers.storage.s3 import get_storage
 from app.pipeline.tasks import process_voice_note_task
 from app.core.config import settings
 
@@ -48,10 +48,16 @@ async def upload_voice_note(
         )
         db.add(voice_note)
 
-    s3 = get_s3_client()
+    storage = get_storage()
     key = f"audio/{current_worker.id}/{note_id}.aac"
-    await s3.put_object(Bucket=settings.s3_bucket, Key=key, Body=await audio.read(), ContentType="audio/aac")
-    voice_note.audio_url = f"{settings.s3_endpoint}/{settings.s3_bucket}/{key}"
+    audio_bytes = await audio.read()
+    storage.put_object(Bucket=settings.s3_bucket, Key=key, Body=audio_bytes, ContentType="audio/aac")
+    
+    # Generate appropriate URL based on storage backend
+    if settings.effective_storage_backend == "local":
+        voice_note.audio_url = f"file://{settings.local_storage_path}/{settings.s3_bucket}/{key}"
+    else:
+        voice_note.audio_url = f"{settings.s3_endpoint}/{settings.s3_bucket}/{key}"
 
     await db.flush()
     await db.refresh(voice_note)

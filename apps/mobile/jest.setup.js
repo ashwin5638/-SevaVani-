@@ -20,7 +20,7 @@ jest.mock("react-i18next", () => ({
   I18nextProvider: ({ children }) => children,
 }));
 
-jest.mock("expo-audio", () => ({
+jest.mock("expo-av", () => ({
   Audio: {
     Recording: {
       createAsync: jest.fn(),

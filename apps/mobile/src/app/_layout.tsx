@@ -1,6 +1,6 @@
 import { Stack } from "expo-router";
 import { Providers } from "@/providers";
-import { useAuth } from "@/features/auth/useAuth";
+import { useAuth } from "@/hooks/useAuth";
 import { useEffect } from "react";
 import { AlertBanner } from "@/components/AlertBanner";
 

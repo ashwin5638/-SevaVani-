@@ -17,7 +17,7 @@ dependencies = [
   "celery",
   "redis",
   "boto3",
-  "anthropic",
+  "anthropic==0.45.0",
   "httpx",
   "firebase-admin",
   "pyjwt",
@@ -26,6 +26,7 @@ dependencies = [
   "tenacity",
   "reportlab",
   "rapidfuzz",
+  "passlib>=1.9.5",
 ]
 
 [project.optional-dependencies]

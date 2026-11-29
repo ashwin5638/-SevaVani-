@@ -1,6 +1,6 @@
 services:
   postgres:
-    image: postgres:16
+    image: postgres:16-alpine
     container_name: sevavani-postgres
     restart: unless-stopped
     environment:
@@ -16,14 +16,92 @@ services:
       interval: 5s
       timeout: 3s
       retries: 10
+
   redis:
-    image: redis:7
+    image: redis:7-alpine
     restart: unless-stopped
     ports: ["6379:6379"]
-  minio:
-    image: minio/minio
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  # minio disabled for local development (USE_LOCAL_STORAGE=true)
+# minio:
+#     image: minio/minio:RELEASE.2024-01-16T16-07-38Z
+#     restart: unless-stopped
+#     command: server /data --console-address ":9001"
+#     ports: ["9000:9000", "9001:9001"]
+#     environment:
+#       MINIO_ROOT_USER: minioadmin
+#       MINIO_ROOT_PASSWORD: minioadmin
+#     volumes:
+#       - miniodata:/data
+#     healthcheck:
+#       test: ["CMD", "curl", "-f", "http://localhost:9000/minio/health/live"]
+#       interval: 30s
+#       timeout: 20s
+#       retries: 3
+
+  api:
+    build:
+      context: ./apps/api
+      dockerfile: Dockerfile
+    container_name: sevavani-api
     restart: unless-stopped
-    command: server /data --console-address ":9001"
-    ports: ["9000:9000", "9001:9001"]
-    volumes: [miniodata:/data]
-volumes: { pgdata: {}, miniodata: {} }
+    ports: ["8000:8000"]
+    environment:
+      - APP_ENV=development
+      - PORT=8000
+      - DATABASE_URL=postgresql+asyncpg://sevavani:sevavani@postgres:5432/sevavani
+      - REDIS_URL=redis://redis:6379/0
+      - JWT_SECRET=dev-secret-change-in-production-min-32-chars
+      - JWT_REFRESH_SECRET=dev-refresh-secret-change-in-production-min-32-chars
+      - USE_LOCAL_STORAGE=true
+      - LOCAL_STORAGE_PATH=/app/local-storage
+      - GROQ_API_KEY=
+      - ANTHROPIC_API_KEY=
+      - STT_PROVIDER=groq
+      - LLM_MODEL=claude-sonnet-4-6
+    volumes:
+      - ./apps/api:/app
+      - api_local_storage:/app/local-storage
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    command: uv run uvicorn app.main:app --host 0.0.0.0 --port 8000
+
+  worker:
+    build:
+      context: ./apps/api
+      dockerfile: Dockerfile
+    container_name: sevavani-worker
+    restart: unless-stopped
+    environment:
+      - APP_ENV=development
+      - DATABASE_URL=postgresql+asyncpg://sevavani:sevavani@postgres:5432/sevavani
+      - REDIS_URL=redis://redis:6379/0
+      - JWT_SECRET=dev-secret-change-in-production-min-32-chars
+      - JWT_REFRESH_SECRET=dev-refresh-secret-change-in-production-min-32-chars
+      - USE_LOCAL_STORAGE=true
+      - LOCAL_STORAGE_PATH=/app/local-storage
+      - GROQ_API_KEY=
+      - ANTHROPIC_API_KEY=
+      - STT_PROVIDER=groq
+      - LLM_MODEL=claude-sonnet-4-6
+    volumes:
+      - ./apps/api:/app
+      - api_local_storage:/app/local-storage
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    command: uv run celery -A app.pipeline.celery_app worker --loglevel=info --concurrency=2
+
+volumes:
+  pgdata: {}
+  api_local_storage: {}

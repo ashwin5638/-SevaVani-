@@ -1,7 +1,7 @@
 import { useState, useRef, useEffect } from "react";
 import { View, Text, TouchableOpacity, StyleSheet, Alert, ActivityIndicator, ScrollView } from "react-native";
 import { useTranslation } from "react-i18next";
-import { Audio } from "expo-audio";
+import { Audio } from "expo-av";
 import { useHaptics } from "@/hooks/useHaptics";
 import { api } from "@/api/client";
 import { v4 as uuidv4 } from "uuid";

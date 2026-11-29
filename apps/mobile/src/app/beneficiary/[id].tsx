@@ -93,14 +93,16 @@ export default function BeneficiaryScreen() {
       )}
 
       {beneficiary.visits?.length > 0 && beneficiary.visits.some((v: any) => v.bp_systolic && v.bp_diastolic) && (
-        <View style={styles.sectionHeader}>
-          <Text style={styles.sectionTitle}>{t("beneficiary.bpTrend")}</Text>
-        </View>
-        <BPChart data={beneficiary.visits.filter((v: any) => v.bp_systolic && v.bp_diastolic).map((v: any) => ({
-          date: v.visit_date,
-          systolic: v.bp_systolic,
-          diastolic: v.bp_diastolic,
-        }))} />
+        <>
+          <View style={styles.sectionHeader}>
+            <Text style={styles.sectionTitle}>{t("beneficiary.bpTrend")}</Text>
+          </View>
+          <BPChart data={beneficiary.visits.filter((v: any) => v.bp_systolic && v.bp_diastolic).map((v: any) => ({
+            date: v.visit_date,
+            systolic: v.bp_systolic,
+            diastolic: v.bp_diastolic,
+          }))} />
+        </>
       )}
 
       {beneficiary.vaccinations?.length > 0 && (

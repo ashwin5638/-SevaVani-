@@ -21,7 +21,12 @@ target_metadata = Base.metadata
 
 
 def get_url():
-    return settings.database_url.replace("postgresql+asyncpg", "postgresql")
+    # Use asyncpg driver for async migrations
+    # When running inside Docker, use service name "postgres" instead of localhost
+    import os
+    if os.environ.get("RUNNING_IN_DOCKER") == "1":
+        return settings.database_url.replace("localhost", "postgres").replace("127.0.0.1", "postgres")
+    return settings.database_url
 
 
 def run_migrations_offline() -> None:

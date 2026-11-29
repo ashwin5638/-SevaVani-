@@ -1,6 +1,6 @@
 import { View, Text, TouchableOpacity, StyleSheet, Animated } from "react-native";
 import { useTranslation } from "react-i18next";
-import { useAuth } from "@/features/auth/useAuth";
+import { useAuth } from "@/hooks/useAuth";
 
 let alertQueue: Array<{ id: string; message: string; severity: string }> = [];
 let isShowing = false;

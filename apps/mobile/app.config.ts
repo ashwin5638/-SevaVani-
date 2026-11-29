@@ -55,7 +55,7 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
       },
     ],
     [
-      "expo-audio",
+      "expo-av",
       {
         microphonePermission: "Allow SevaVani to record voice notes for patient visits",
       },
