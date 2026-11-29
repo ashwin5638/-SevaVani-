@@ -1,24 +1,32 @@
 from celery import chain, group
 from app.pipeline.celery_app import celery_app
 from app.pipeline.providers.stt.factory import get_stt_provider
-from app.pipeline.providers.llm.claude import ClaudeExtractor
+from app.pipeline.providers.llm.groq import GroqExtractor
 from app.pipeline.providers.storage.s3 import get_storage
 from app.core.config import settings
-from app.db.session import async_session_maker
+from app.db.session import async_session_maker, engine
 from app.db.models.voice_note import VoiceNote, VoiceNoteStatus
 from app.services.visit_service import create_visit_from_extraction
 from app.services.reminder_service import schedule_visit_reminders, schedule_vaccine_reminders
 import structlog
 import asyncio
 import uuid
+from collections.abc import Awaitable
 
 logger = structlog.get_logger(__name__)
+
+
+async def _run_with_engine_cleanup(coroutine: Awaitable[None]) -> None:
+    try:
+        await coroutine
+    finally:
+        await engine.dispose()
 
 
 @celery_app.task(bind=True, max_retries=3, default_retry_delay=60)
 def process_voice_note_task(self, note_id: str):
     note_uuid = uuid.UUID(note_id)
-    asyncio.run(_process_voice_note(note_uuid))
+    asyncio.run(_run_with_engine_cleanup(_process_voice_note(note_uuid)))
 
 
 async def _process_voice_note(note_id: uuid.UUID):
@@ -31,9 +39,6 @@ async def _process_voice_note(note_id: uuid.UUID):
             return
 
         try:
-            voice_note.status = VoiceNoteStatus.TRANSCRIBED
-            await db.flush()
-
             stt = get_stt_provider()
             storage = get_storage()
             
@@ -48,34 +53,36 @@ async def _process_voice_note(note_id: uuid.UUID):
 
             transcript_result = await stt.transcribe(
                 audio_bytes,
-                f"{note_id}.aac",
+                f"{note_id}.m4a",
                 voice_note.language_detected,
             )
             voice_note.transcript = transcript_result.text
             voice_note.language_detected = transcript_result.language or voice_note.language_detected
-            await db.flush()
+            voice_note.status = VoiceNoteStatus.TRANSCRIBED
+            await db.commit()
 
-            voice_note.status = VoiceNoteStatus.EXTRACTED
-            await db.flush()
-
-            extractor = ClaudeExtractor()
+            extractor = GroqExtractor()
             extracted = await extractor.extract(transcript_result.text, voice_note.language_detected)
             voice_note.extraction_json = extracted.model_dump()
             voice_note.confidence = sum(extracted.field_confidence.values()) / len(extracted.field_confidence) if extracted.field_confidence else 0.5
-            await db.flush()
+            voice_note.status = VoiceNoteStatus.EXTRACTED
+            await db.commit()
 
-            logger.info("voice_note_extracted", note_id=str(note_id), extraction=extracted.model_dump())
+            logger.info("voice_note_extracted", note_id=str(note_id))
 
-        except Exception as e:
-            logger.exception("voice_note_processing_failed", note_id=str(note_id), error=str(e))
-            voice_note.status = VoiceNoteStatus.FAILED
-            await db.flush()
+        except Exception:
+            logger.exception("voice_note_processing_failed", note_id=str(note_id))
+            await db.rollback()
+            failed_note = await db.get(VoiceNote, note_id)
+            if failed_note:
+                failed_note.status = VoiceNoteStatus.FAILED
+                await db.commit()
             raise
 
 
 @celery_app.task
 def send_reminders_task():
-    asyncio.run(_send_reminders())
+    asyncio.run(_run_with_engine_cleanup(_send_reminders()))
 
 
 async def _send_reminders():

@@ -42,8 +42,9 @@ def test_extracted_visit_to_visit_dict():
 
 
 def test_invalid_bp():
+    # systolic=50 is valid (ge=50 means >=50), diastolic=300 is invalid (le=200)
     with pytest.raises(ValueError):
-        ExtractedVisit(bp={"systolic": 50, "diastolic": 90})  # systolic too low
+        ExtractedVisit(bp={"systolic": 49, "diastolic": 90})  # systolic too low (<50)
 
     with pytest.raises(ValueError):
-        ExtractedVisit(bp={"systolic": 140, "diastolic": 300})  # diastolic too high
+        ExtractedVisit(bp={"systolic": 140, "diastolic": 300})  # diastolic too high (>200)

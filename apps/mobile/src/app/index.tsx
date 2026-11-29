@@ -1,171 +1,370 @@
-import { useRouter } from "expo-router";
-import { View, Text, TouchableOpacity, StyleSheet, ScrollView, RefreshControl } from "react-native";
-import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
-import { useTranslation } from "react-i18next";
-import { MicButton } from "@/components/MicButton";
-import { NetworkBanner } from "@/components/NetworkBanner";
-import { api } from "@/api/client";
-import { useAuth } from "@/hooks/useAuth";
-import { formatDistanceToNow } from "date-fns";
+import React, { useEffect, useState } from 'react';
+import { Redirect, useRouter } from 'expo-router';
+import {
+  View,
+  Text,
+  TouchableOpacity,
+  StyleSheet,
+  ScrollView,
+  RefreshControl,
+  ActivityIndicator,
+} from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { useTranslation } from 'react-i18next';
+import { MicButton } from '@/components/MicButton';
+import { NetworkBanner } from '@/components/NetworkBanner';
+import { api } from '@/api/client';
+import { useAuth, useAuthStore } from '@/hooks/useAuth';
+import { borderRadius, colors, spacing } from '@/theme';
 
 export default function HomeScreen() {
   const router = useRouter();
   const { t } = useTranslation();
-  const { worker } = useAuth();
+  const { worker, isInitialized } = useAuth();
   const queryClient = useQueryClient();
-  const [refreshing, setRefreshing] = React.useState(false);
+  const [refreshing, setRefreshing] = useState(false);
+  const [focusedRow, setFocusedRow] = useState<string | null>(null);
+  const [hydrated, setHydrated] = useState(() => useAuthStore.persist.hasHydrated());
 
-  const { data: tasks, isLoading } = useQuery({
-    queryKey: ["tasks", "today"],
+  useEffect(() => {
+    const unsubscribe = useAuthStore.persist.onFinishHydration(() => setHydrated(true));
+    if (useAuthStore.persist.hasHydrated()) setHydrated(true);
+    return unsubscribe;
+  }, []);
+
+  const {
+    data: tasks,
+    isPending: tasksLoading,
+    isError: tasksError,
+  } = useQuery({
+    enabled: hydrated && isInitialized && !!worker,
+    queryKey: ['tasks', 'today'],
     queryFn: async () => {
-      const res = await api.get("/v1/tasks/today");
+      const res = await api.get('/v1/tasks/today');
       return res.data;
     },
   });
 
-  const { data: visits, isLoading: visitsLoading } = useQuery({
-    queryKey: ["visits", "today"],
+  const {
+    data: visits,
+    isPending: visitsLoading,
+    isError: visitsError,
+  } = useQuery({
+    enabled: hydrated && isInitialized && !!worker,
+    queryKey: ['visits', 'today'],
     queryFn: async () => {
-      const res = await api.get("/v1/visits", { params: { limit: 10 } });
+      const res = await api.get('/v1/visits', { params: { limit: 10 } });
       return res.data;
     },
   });
 
   const handleRecordPress = () => {
-    router.push("/record");
+    router.push('/record');
   };
 
   const handleAskPress = () => {
-    router.push("/ask");
+    router.push('/ask');
   };
 
   const onRefresh = async () => {
-    await queryClient.invalidateQueries({ queryKey: ["tasks"] });
-    await queryClient.invalidateQueries({ queryKey: ["visits"] });
-    setRefreshing(false);
+    setRefreshing(true);
+    try {
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: ['tasks'] }),
+        queryClient.invalidateQueries({ queryKey: ['visits'] }),
+      ]);
+    } finally {
+      setRefreshing(false);
+    }
   };
 
+  if (!hydrated || !isInitialized) {
+    return (
+      <View style={styles.loading}>
+        <ActivityIndicator size="large" color={colors.primary[600]} />
+      </View>
+    );
+  }
+
   if (!worker) {
-    return null;
+    return <Redirect href="/login" />;
   }
 
   return (
-    <View style={styles.container}>
+    <SafeAreaView style={styles.container} edges={['top', 'bottom']}>
       <NetworkBanner />
       <ScrollView
-        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} />}
+        refreshControl={
+          <RefreshControl
+            refreshing={refreshing}
+            onRefresh={onRefresh}
+            tintColor={colors.primary[600]}
+            colors={[colors.primary[600]]}
+          />
+        }
         style={styles.scrollView}
         contentContainerStyle={styles.content}
       >
         <View style={styles.header}>
-          <Text style={styles.welcome}>{t("home.welcome", { name: worker.name })}</Text>
+          <Text style={styles.welcome}>{t('home.welcome', { name: worker.name })}</Text>
+        </View>
+
+        <View style={styles.recordPanel}>
+          <Text style={styles.recordLabel}>{t('home.tapToRecord')}</Text>
+          <MicButton
+            onPress={handleRecordPress}
+            size={76}
+            accessibilityLabel={t('home.tapToRecord')}
+          />
         </View>
 
         <View style={styles.section}>
-          <MicButton onPress={handleRecordPress} size={120} />
-          <Text style={styles.micLabel}>{t("home.tapToRecord")}</Text>
+          <Text style={styles.sectionTitle}>{t('tasks.title')}</Text>
+          {tasksLoading ? (
+            <ListSkeleton />
+          ) : tasksError && !tasks ? (
+            <View style={styles.messageSurface}>
+              <Text style={styles.emptyText}>{t('common.error')}</Text>
+            </View>
+          ) : (tasks?.visits?.length ?? 0) + (tasks?.vaccinations?.length ?? 0) > 0 ? (
+            <View style={styles.listSurface}>
+              {tasks?.visits?.map((v: any) => (
+                <TouchableOpacity
+                  key={v.id}
+                  style={[
+                    styles.listRow,
+                    focusedRow === `scheduled-visit-${v.id}` && styles.focusedRow,
+                  ]}
+                  onPress={() => router.push(`/beneficiary/${v.beneficiary_id}`)}
+                  onFocus={() => setFocusedRow(`scheduled-visit-${v.id}`)}
+                  onBlur={() =>
+                    setFocusedRow(current =>
+                      current === `scheduled-visit-${v.id}` ? null : current
+                    )
+                  }
+                  accessibilityRole="button"
+                  activeOpacity={0.75}
+                >
+                  <Text style={styles.taskName}>{v.beneficiary_name}</Text>
+                  <Text style={styles.taskDetail}>
+                    {v.days_until === 0 ? t('tasks.dueToday') : t('tasks.dueTomorrow')}
+                  </Text>
+                </TouchableOpacity>
+              ))}
+              {tasks?.vaccinations?.map((v: any) => (
+                <TouchableOpacity
+                  key={v.id}
+                  style={[
+                    styles.listRow,
+                    focusedRow === `scheduled-vaccine-${v.id}` && styles.focusedRow,
+                  ]}
+                  onPress={() => router.push(`/beneficiary/${v.beneficiary_id}`)}
+                  onFocus={() => setFocusedRow(`scheduled-vaccine-${v.id}`)}
+                  onBlur={() =>
+                    setFocusedRow(current =>
+                      current === `scheduled-vaccine-${v.id}` ? null : current
+                    )
+                  }
+                  accessibilityRole="button"
+                  activeOpacity={0.75}
+                >
+                  <Text style={styles.taskName}>{v.beneficiary_name}</Text>
+                  <Text style={styles.taskDetail}>{v.vaccine}</Text>
+                  <Text style={styles.taskDetail}>
+                    {v.days_overdue > 0
+                      ? t('tasks.overdue', { days: v.days_overdue })
+                      : t('tasks.dueToday')}
+                  </Text>
+                </TouchableOpacity>
+              ))}
+            </View>
+          ) : (
+            <View style={styles.messageSurface}>
+              <Text style={styles.emptyText}>{t('home.noVisits')}</Text>
+            </View>
+          )}
         </View>
 
-        {(tasks?.visits?.length || tasks?.vaccinations?.length) && (
+        {(visitsLoading || visitsError || (visits?.length ?? 0) > 0) && (
           <View style={styles.section}>
-            <Text style={styles.sectionTitle}>{t("home.todayVisits")}</Text>
-            {tasks?.visits?.map((v: any) => (
-              <TouchableOpacity
-                key={v.id}
-                style={styles.taskCard}
-                onPress={() => router.push(`/beneficiary/${v.beneficiary_id}`)}
-              >
-                <Text style={styles.taskName}>{v.beneficiary_name}</Text>
-                <Text style={styles.taskDetail}>
-                  {v.days_until === 0 ? t("tasks.dueToday") : t("tasks.dueTomorrow")}
-                </Text>
-              </TouchableOpacity>
-            ))}
-            {tasks?.vaccinations?.map((v: any) => (
-              <TouchableOpacity
-                key={v.id}
-                style={styles.taskCard}
-                onPress={() => router.push(`/beneficiary/${v.beneficiary_id}`)}
-              >
-                <Text style={styles.taskName}>{v.beneficiary_name}</Text>
-                <Text style={styles.taskDetail}>
-                  {v.vaccine} - {v.days_overdue > 0 ? t("tasks.overdue", { days: v.days_overdue }) : t("tasks.dueToday")}
-                </Text>
-              </TouchableOpacity>
-            ))}
+            <Text style={styles.sectionTitle}>{t('home.todayVisits')}</Text>
+            {visitsLoading ? (
+              <ListSkeleton />
+            ) : visitsError && !visits ? (
+              <View style={styles.messageSurface}>
+                <Text style={styles.emptyText}>{t('common.error')}</Text>
+              </View>
+            ) : (
+              <View style={styles.listSurface}>
+                {visits?.map((v: any) => (
+                  <TouchableOpacity
+                    key={v.id}
+                    style={[styles.listRow, focusedRow === `visit-${v.id}` && styles.focusedRow]}
+                    onPress={() => router.push(`/beneficiary/${v.beneficiary_id}`)}
+                    onFocus={() => setFocusedRow(`visit-${v.id}`)}
+                    onBlur={() =>
+                      setFocusedRow(current => (current === `visit-${v.id}` ? null : current))
+                    }
+                    accessibilityRole="button"
+                    activeOpacity={0.75}
+                  >
+                    <Text style={styles.visitName}>{v.beneficiary_name}</Text>
+                    <View style={styles.visitDetails}>
+                      {v.gestation_weeks ? (
+                        <Text style={styles.visitDetail}>{v.gestation_weeks} weeks</Text>
+                      ) : null}
+                      {v.bp_systolic && v.bp_diastolic ? (
+                        <Text style={styles.visitDetail}>
+                          BP {v.bp_systolic}/{v.bp_diastolic}
+                        </Text>
+                      ) : null}
+                    </View>
+                  </TouchableOpacity>
+                ))}
+              </View>
+            )}
           </View>
         )}
 
-        {visits?.length && (
-          <View style={styles.section}>
-            <Text style={styles.sectionTitle}>{t("home.todayVisits")}</Text>
-            {visits.map((v: any) => (
-              <TouchableOpacity
-                key={v.id}
-                style={styles.visitCard}
-                onPress={() => router.push(`/beneficiary/${v.beneficiary_id}`)}
-              >
-                <Text style={styles.visitName}>{v.beneficiary_name}</Text>
-                <Text style={styles.visitDetail}>
-                  {v.gestation_weeks ? `${v.gestation_weeks} weeks` : ""}
-                  {v.bp_systolic && v.bp_diastolic ? ` | BP ${v.bp_systolic}/${v.bp_diastolic}` : ""}
-                </Text>
-              </TouchableOpacity>
-            ))}
-          </View>
-        )}
-
-        <TouchableOpacity style={styles.askButton} onPress={handleAskPress}>
-          <Text style={styles.askButtonText}>{t("ask.title")}</Text>
+        <TouchableOpacity
+          style={[styles.askButton, focusedRow === 'ask' && styles.focusedAskButton]}
+          onPress={handleAskPress}
+          onFocus={() => setFocusedRow('ask')}
+          onBlur={() => setFocusedRow(current => (current === 'ask' ? null : current))}
+          accessibilityRole="button"
+          activeOpacity={0.75}
+        >
+          <Text style={styles.askButtonText}>{t('ask.title')}</Text>
         </TouchableOpacity>
       </ScrollView>
-    </View>
+    </SafeAreaView>
   );
 }
 
-import React from "react";
+const ListSkeleton = () => (
+  <View
+    style={styles.listSurface}
+    accessibilityElementsHidden
+    importantForAccessibility="no-hide-descendants"
+  >
+    {[0, 1, 2].map(row => (
+      <View key={row} style={styles.skeletonRow}>
+        <View style={styles.skeletonName} />
+        <View style={styles.skeletonDetail} />
+      </View>
+    ))}
+  </View>
+);
 
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: "#F5F5F5" },
+  loading: {
+    flex: 1,
+    justifyContent: 'center',
+    alignItems: 'center',
+    backgroundColor: colors.background,
+  },
+  container: { flex: 1, backgroundColor: colors.background },
   scrollView: { flex: 1 },
-  content: { padding: 16, paddingBottom: 100 },
-  header: { marginBottom: 24 },
-  welcome: { fontSize: 24, fontWeight: "700", color: "#1B5E20" },
-  section: { marginBottom: 24 },
-  sectionTitle: { fontSize: 18, fontWeight: "600", color: "#333", marginBottom: 12 },
-  micLabel: { textAlign: "center", marginTop: 12, color: "#666", fontSize: 14 },
-  taskCard: {
-    backgroundColor: "#fff",
-    borderRadius: 12,
-    padding: 16,
-    marginBottom: 8,
-    shadowColor: "#000",
-    shadowOffset: { width: 0, height: 1 },
-    shadowOpacity: 0.1,
-    shadowRadius: 2,
+  content: { paddingHorizontal: spacing.md, paddingTop: spacing.lg, paddingBottom: spacing.xl },
+  header: { marginBottom: spacing.md },
+  welcome: { fontSize: 24, lineHeight: 31, fontWeight: '700', color: colors.text.primary },
+  recordPanel: {
+    minHeight: 116,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    padding: spacing.md,
+    marginBottom: spacing.xl,
+    backgroundColor: colors.surface,
+    borderRadius: borderRadius.xl,
+    borderWidth: 1,
+    borderColor: colors.border,
+    shadowColor: colors.primary[900],
+    shadowOffset: { width: 0, height: 3 },
+    shadowOpacity: 0.06,
+    shadowRadius: 8,
     elevation: 2,
   },
-  taskName: { fontSize: 16, fontWeight: "600", color: "#333" },
-  taskDetail: { fontSize: 14, color: "#666", marginTop: 4 },
-  visitCard: {
-    backgroundColor: "#fff",
-    borderRadius: 12,
-    padding: 16,
-    marginBottom: 8,
-    shadowColor: "#000",
-    shadowOffset: { width: 0, height: 1 },
-    shadowOpacity: 0.1,
-    shadowRadius: 2,
-    elevation: 2,
+  recordLabel: {
+    flex: 1,
+    marginRight: spacing.md,
+    fontSize: 17,
+    lineHeight: 24,
+    fontWeight: '600',
+    color: colors.text.primary,
   },
-  visitName: { fontSize: 16, fontWeight: "600", color: "#333" },
-  visitDetail: { fontSize: 14, color: "#666", marginTop: 4 },
+  section: { marginBottom: spacing.lg },
+  sectionTitle: {
+    fontSize: 18,
+    lineHeight: 24,
+    fontWeight: '700',
+    color: colors.text.primary,
+    marginBottom: spacing.sm,
+  },
+  listSurface: {
+    backgroundColor: colors.surface,
+    borderRadius: borderRadius.lg,
+    borderWidth: 1,
+    borderColor: colors.border,
+    overflow: 'hidden',
+  },
+  listRow: {
+    minHeight: 60,
+    justifyContent: 'center',
+    paddingHorizontal: spacing.md,
+    paddingVertical: spacing.sm,
+    borderWidth: 2,
+    borderColor: colors.surface,
+    borderBottomWidth: StyleSheet.hairlineWidth,
+    borderBottomColor: colors.border,
+  },
+  focusedRow: { borderColor: colors.primary[900] },
+  messageSurface: {
+    padding: spacing.md,
+    backgroundColor: colors.neutral[100],
+    borderRadius: borderRadius.lg,
+  },
+  emptyText: { color: colors.text.secondary, fontSize: 15, lineHeight: 22 },
+  skeletonRow: {
+    minHeight: 60,
+    justifyContent: 'center',
+    paddingHorizontal: spacing.md,
+    borderBottomWidth: StyleSheet.hairlineWidth,
+    borderBottomColor: colors.border,
+  },
+  skeletonName: {
+    width: '58%',
+    height: 14,
+    borderRadius: borderRadius.sm,
+    backgroundColor: colors.neutral[200],
+  },
+  skeletonDetail: {
+    width: '35%',
+    height: 11,
+    marginTop: spacing.xs,
+    borderRadius: borderRadius.sm,
+    backgroundColor: colors.neutral[100],
+  },
+  taskName: { fontSize: 16, lineHeight: 22, fontWeight: '600', color: colors.text.primary },
+  taskDetail: { fontSize: 14, lineHeight: 20, color: colors.text.secondary, marginTop: spacing.xs },
+  visitName: { fontSize: 16, lineHeight: 22, fontWeight: '600', color: colors.text.primary },
+  visitDetails: { marginTop: spacing.xs },
+  visitDetail: { fontSize: 14, lineHeight: 20, color: colors.text.secondary },
   askButton: {
-    backgroundColor: "#2E7D32",
-    borderRadius: 12,
-    padding: 16,
-    alignItems: "center",
-    marginTop: 16,
+    minHeight: 48,
+    backgroundColor: colors.surface,
+    borderColor: colors.primary[600],
+    borderWidth: 1,
+    borderRadius: borderRadius.md,
+    paddingHorizontal: spacing.md,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginTop: spacing.xs,
   },
-  askButtonText: { color: "#fff", fontSize: 16, fontWeight: "600" },
+  askButtonText: { color: colors.primary[700], fontSize: 16, lineHeight: 22, fontWeight: '600' },
+  focusedAskButton: {
+    borderColor: colors.primary[900],
+    backgroundColor: colors.neutral[100],
+  },
 });

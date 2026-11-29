@@ -1,4 +1,4 @@
-import { Haptics } from "expo-haptics";
+import * as Haptics from "expo-haptics";
 
 export const useHaptics = () => {
   const impactAsync = async (style: "light" | "medium" | "heavy" = "medium") => {

@@ -9,11 +9,6 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
   orientation: "portrait",
   icon: "./assets/icons/icon.png",
   userInterfaceStyle: "light",
-  splash: {
-    image: "./assets/images/splash.png",
-    resizeMode: "contain",
-    backgroundColor: "#2E7D32",
-  },
   updates: {
     fallbackToCacheTimeout: 0,
   },
@@ -29,8 +24,6 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
       foregroundImage: "./assets/icons/adaptive-icon.png",
       backgroundColor: "#2E7D32",
     },
-    permissions: ["RECORD_AUDIO", "POST_NOTIFICATIONS", "VIBRATE"],
-    usesCleartextTraffic: true,
   },
   web: {
     favicon: "./assets/icons/favicon.png",
@@ -39,6 +32,14 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
     "expo-router",
     "expo-dev-client",
     "expo-localization",
+    [
+      "expo-splash-screen",
+      {
+        image: "./assets/images/splash.png",
+        backgroundColor: "#2E7D32",
+        resizeMode: "contain",
+      },
+    ],
     [
       "expo-build-properties",
       {
@@ -56,9 +57,10 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
       },
     ],
     [
-      "expo-av",
+      "expo-audio",
       {
         microphonePermission: "Allow SevaVani to record voice notes for patient visits",
+        recordAudioAndroid: true,
       },
     ],
   ],

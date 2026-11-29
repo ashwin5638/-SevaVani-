@@ -18,7 +18,9 @@ async def process_voice_query(
     language: str | None,
 ) -> dict:
     stt = get_stt_provider()
-    transcript_result = await stt.transcribe(audio_bytes, f"{note_id}.aac", language or worker.language)
+    transcript_result = await stt.transcribe(
+        audio_bytes, f"{note_id}.m4a", language or worker.language
+    )
     transcript = transcript_result.text.lower()
 
     intent, answer = await classify_and_answer(db, worker, transcript)

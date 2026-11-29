@@ -1,4 +1,12 @@
-from app.schemas.auth import OTPSendRequest, OTPVerifyRequest, TokenResponse, RefreshRequest, WorkerResponse
+from app.schemas.auth import (
+    EmailPasswordLoginRequest,
+    OTPSendRequest,
+    OTPVerifyRequest,
+    RegisterRequest,
+    TokenResponse,
+    RefreshRequest,
+    WorkerResponse,
+)
 from app.schemas.beneficiary import BeneficiaryCreate, BeneficiaryUpdate, BeneficiaryResponse, BeneficiaryListResponse
 from app.schemas.visit import VisitCreate, VisitUpdate, VisitResponse, VisitListResponse
 from app.schemas.vaccination import VaccinationCreate, VaccinationUpdate, VaccinationResponse
@@ -8,8 +16,10 @@ from app.schemas.extraction import ExtractedVisit, BP, NextVisit
 from app.schemas.alert import AlertResponse, AlertAcknowledgeRequest
 
 __all__ = [
+    "EmailPasswordLoginRequest",
     "OTPSendRequest",
     "OTPVerifyRequest",
+    "RegisterRequest",
     "TokenResponse",
     "RefreshRequest",
     "WorkerResponse",

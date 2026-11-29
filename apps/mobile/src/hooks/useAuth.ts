@@ -6,7 +6,8 @@ import { api, setAuthHandlers } from "@/api/client";
 interface Worker {
   id: string;
   name: string;
-  phone: string;
+  phone?: string;
+  email?: string;
   role: string;
   language: string;
   village?: string;
@@ -14,12 +15,23 @@ interface Worker {
   state?: string;
 }
 
+export interface RegisterPayload {
+  name: string;
+  email: string;
+  password: string;
+  phone?: string;
+  role: "ASHA" | "ANGANWADI" | "ANM" | "SUPERVISOR";
+  language: "en" | "hi" | "te" | "mr" | "ta";
+}
+
 interface AuthState {
   worker: Worker | null;
   accessToken: string | null;
   refreshToken: string | null;
   isAuthenticated: boolean;
-  login: (phone: string, otp: string) => Promise<void>;
+  isInitialized: boolean;
+  login: (email: string, password: string) => Promise<void>;
+  register: (payload: RegisterPayload) => Promise<void>;
   logout: () => void;
   initializeAuth: () => Promise<void>;
   refreshAccessToken: () => Promise<void>;
@@ -33,9 +45,10 @@ export const useAuthStore = create<AuthState>()(
       accessToken: null,
       refreshToken: null,
       isAuthenticated: false,
+      isInitialized: false,
 
-      login: async (phone: string, otp: string) => {
-        const res = await api.post("/v1/auth/otp/verify", { phone, otp });
+      login: async (email: string, password: string) => {
+        const res = await api.post("/v1/auth/login", { email, password });
         const { access_token, refresh_token, worker } = res.data;
         set({
           worker,
@@ -43,6 +56,11 @@ export const useAuthStore = create<AuthState>()(
           refreshToken: refresh_token,
           isAuthenticated: true,
         });
+      },
+
+      register: async (payload: RegisterPayload) => {
+        await api.post("/v1/auth/register", payload);
+        get().logout();
       },
 
       logout: () => {
@@ -62,7 +80,10 @@ export const useAuthStore = create<AuthState>()(
           } catch {
             get().logout();
           }
+        } else if (state.isAuthenticated || state.worker || state.accessToken) {
+          get().logout();
         }
+        set({ isInitialized: true });
       },
 
       refreshAccessToken: async () => {
@@ -100,7 +121,7 @@ setAuthHandlers({
 });
 
 export const useAuth = () => {
-  const { worker, accessToken, isAuthenticated, login, logout, initializeAuth, refreshAccessToken, setWorker } =
+  const { worker, accessToken, isAuthenticated, isInitialized, login, register, logout, initializeAuth, refreshAccessToken, setWorker } =
     useAuthStore();
-  return { worker, accessToken, isAuthenticated, login, logout, initializeAuth, refreshAccessToken, setWorker };
+  return { worker, accessToken, isAuthenticated, isInitialized, login, register, logout, initializeAuth, refreshAccessToken, setWorker };
 };

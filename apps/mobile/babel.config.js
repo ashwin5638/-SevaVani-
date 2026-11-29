@@ -3,7 +3,6 @@ module.exports = function (api) {
   return {
     presets: ["babel-preset-expo"],
     plugins: [
-      "react-native-reanimated/plugin",
       ["module-resolver", {
         "root": ["./src"],
         "alias": {
@@ -18,6 +17,7 @@ module.exports = function (api) {
           "@/i18n": "./src/i18n",
         },
       }],
+      "react-native-reanimated/plugin",
     ],
   };
 };

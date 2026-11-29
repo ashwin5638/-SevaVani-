@@ -1,14 +1,16 @@
-from sqlalchemy.ext.asyncio import AsyncSession
-from sqlalchemy import select
 import uuid
 from datetime import date, datetime, timezone
-from app.db.models.visit import Visit
-from app.db.models.vaccination import Vaccination, VaccinationStatus
-from app.db.models.beneficiary import Beneficiary, BeneficiaryType
-from app.db.models.alert import Alert, AlertSeverity
-from app.schemas.extraction import ExtractedVisit
+
+from sqlalchemy import select
+from sqlalchemy.ext.asyncio import AsyncSession
+
 from app.clinical.evaluate import evaluate
-from app.pipeline.providers.push.fcm import send_push_notification as send_alert_notification
+from app.db.models.alert import Alert
+from app.db.models.beneficiary import Beneficiary, BeneficiaryType
+from app.db.models.household import Household
+from app.db.models.vaccination import Vaccination, VaccinationStatus
+from app.db.models.visit import Visit
+from app.schemas.extraction import ExtractedVisit
 
 
 async def create_visit_from_extraction(db: AsyncSession, voice_note) -> Visit:
@@ -34,12 +36,18 @@ async def create_visit_from_extraction(db: AsyncSession, voice_note) -> Visit:
 
     vitals = {
         "type": beneficiary.type.value,
-        "bp": (visit.bp_systolic, visit.bp_diastolic) if visit.bp_systolic and visit.bp_diastolic else None,
+        "bp": (
+            (visit.bp_systolic, visit.bp_diastolic)
+            if visit.bp_systolic and visit.bp_diastolic
+            else None
+        ),
         "hemoglobin": visit.hemoglobin,
         "symptoms": visit.symptoms or [],
         "gestation_weeks": visit.gestation_weeks,
     }
     alerts = evaluate(vitals)
+    from app.pipeline.providers.push.fcm import send_alert_notification
+
     for alert in alerts:
         db_alert = Alert(
             beneficiary_id=beneficiary.id,
@@ -58,11 +66,14 @@ async def create_visit_from_extraction(db: AsyncSession, voice_note) -> Visit:
     return visit
 
 
-async def find_or_create_beneficiary(db: AsyncSession, worker_id: uuid.UUID, extracted: ExtractedVisit) -> Beneficiary:
+async def find_or_create_beneficiary(
+    db: AsyncSession, worker_id: uuid.UUID, extracted: ExtractedVisit
+) -> Beneficiary:
     from app.services.beneficiary_matcher import find_matching_beneficiary
-    from app.db.models.household import Household
 
-    beneficiary = await find_matching_beneficiary(db, worker_id, extracted.beneficiary_name, extracted.ward)
+    beneficiary = await find_matching_beneficiary(
+        db, worker_id, extracted.beneficiary_name, extracted.ward
+    )
     if beneficiary:
         return beneficiary
 

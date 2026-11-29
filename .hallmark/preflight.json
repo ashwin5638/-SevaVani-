@@ -1,0 +1,19 @@
+{
+  "scanned": "2026-11-29",
+  "findings": {
+    "fonts": "React Native system font stack; no custom font assets",
+    "palette": "Existing color, spacing, radius, typography, and shadow tokens in apps/mobile/src/theme/index.ts",
+    "motion": "Reanimated 4.7.1 is installed; MicButton uses press feedback",
+    "spacing": "Existing 4px-based scale in apps/mobile/src/theme/index.ts",
+    "framework": "Expo Router with React Native 0.88.1"
+  },
+  "preserve": [
+    "System font and existing spacing scale",
+    "Auth, routes, task/visit data, recording and upload handlers"
+  ],
+  "introduce": [
+    "Bloom warm-paper and terracotta palette",
+    "Dashboard and recording screen compositions",
+    "Visible task/visit loading and error states"
+  ]
+}

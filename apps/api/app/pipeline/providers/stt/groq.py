@@ -1,10 +1,28 @@
 import httpx
-from tenacity import retry, stop_after_attempt, wait_exponential, retry_if_exception_type
+from tenacity import (
+    retry,
+    retry_if_exception_type,
+    stop_after_attempt,
+    wait_exponential,
+)
+
 from app.core.config import settings
 from app.pipeline.providers.stt.base import STTProvider, Transcript
 
-
 GROQ_URL = "https://api.groq.com/openai/v1/audio/transcriptions"
+
+SUPPORTED_LANGUAGES = {
+    "en": "en",
+    "english": "en",
+    "hi": "hi",
+    "hindi": "hi",
+    "te": "te",
+    "telugu": "te",
+    "mr": "mr",
+    "marathi": "mr",
+    "ta": "ta",
+    "tamil": "ta",
+}
 
 MEDICAL_PROMPT = (
     "ASHA home visit note. BP, haemoglobin, iron folic acid tablets, IFA, TT injection, "
@@ -24,7 +42,9 @@ class GroqSTT(STTProvider):
         wait=wait_exponential(min=2, max=30),
         retry=retry_if_exception_type((RateLimited, httpx.TransportError)),
     )
-    async def transcribe(self, audio: bytes, filename: str, language: str | None = None) -> Transcript:
+    async def transcribe(
+        self, audio: bytes, filename: str, language: str | None = None
+    ) -> Transcript:
         if not settings.groq_api_key:
             raise ValueError("GROQ_API_KEY not configured")
 
@@ -35,18 +55,24 @@ class GroqSTT(STTProvider):
             "prompt": MEDICAL_PROMPT,
         }
         if language:
-            data["language"] = language
+            language_value = language.strip().casefold()
+            language_code = SUPPORTED_LANGUAGES.get(language_value)
+            if language_code is None:
+                raise ValueError(f"Unsupported Groq transcription language: {language}")
+            data["language"] = language_code
 
         async with httpx.AsyncClient(timeout=60) as client:
             r = await client.post(
                 GROQ_URL,
                 headers={"Authorization": f"Bearer {settings.groq_api_key}"},
                 data=data,
-                files={"file": (filename, audio, "audio/aac")},
+                files={"file": (filename, audio, "audio/mp4")},
             )
 
         if r.status_code == 429:
             raise RateLimited(r.headers.get("retry-after"))
         r.raise_for_status()
         j = r.json()
-        return Transcript(text=j["text"], language=j.get("language"), segments=j.get("segments", []))
+        return Transcript(
+            text=j["text"], language=j.get("language"), segments=j.get("segments", [])
+        )

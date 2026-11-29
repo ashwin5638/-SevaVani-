@@ -8,7 +8,7 @@ from app.db.models.household import Household
 from app.db.models.beneficiary import Beneficiary, BeneficiaryType
 from app.db.models.visit import Visit
 from app.db.models.vaccination import Vaccination, VaccinationStatus
-from app.core.security import hash_otp
+from app.core.security import hash_password
 
 
 async def seed():
@@ -19,6 +19,8 @@ async def seed():
         if not worker:
             worker = Worker(
                 phone="+919876543210",
+                email="asha.devi@sevavani.org",
+                hashed_password=hash_password("password123"),
                 name="Asha Devi",
                 role=WorkerRole.ASHA,
                 language="hi",
@@ -28,6 +30,9 @@ async def seed():
             )
             db.add(worker)
             await db.flush()
+        elif not worker.email or not worker.hashed_password:
+            worker.email = "asha.devi@sevavani.org"
+            worker.hashed_password = hash_password("password123")
 
         household = await db.execute(select(Household).where(Household.worker_id == worker.id, Household.ward == "Ward 4"))
         household = household.scalar_one_or_none()

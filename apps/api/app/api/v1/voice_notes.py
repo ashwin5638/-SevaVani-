@@ -49,9 +49,9 @@ async def upload_voice_note(
         db.add(voice_note)
 
     storage = get_storage()
-    key = f"audio/{current_worker.id}/{note_id}.aac"
+    key = f"audio/{current_worker.id}/{note_id}.m4a"
     audio_bytes = await audio.read()
-    storage.put_object(Bucket=settings.s3_bucket, Key=key, Body=audio_bytes, ContentType="audio/aac")
+    storage.put_object(Bucket=settings.s3_bucket, Key=key, Body=audio_bytes, ContentType="audio/mp4")
     
     # Generate appropriate URL based on storage backend
     if settings.effective_storage_backend == "local":
@@ -62,6 +62,7 @@ async def upload_voice_note(
     await db.flush()
     await db.refresh(voice_note)
 
+    await db.commit()
     process_voice_note_task.delay(str(note_id))
 
     return VoiceNoteStatusResponse.model_validate(voice_note)

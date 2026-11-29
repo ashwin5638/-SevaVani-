@@ -20,32 +20,31 @@ jest.mock("react-i18next", () => ({
   I18nextProvider: ({ children }) => children,
 }));
 
-jest.mock("expo-av", () => ({
-  Audio: {
-    Recording: {
-      createAsync: jest.fn(),
-    },
-    RecordingOptionsPresets: {
-      HIGH_QUALITY: {},
-    },
-    requestPermissionsAsync: jest.fn().mockResolvedValue({ granted: true }),
+jest.mock("expo-audio", () => ({
+  RecordingPresets: {
+    HIGH_QUALITY: {},
   },
+  requestRecordingPermissionsAsync: jest.fn().mockResolvedValue({ granted: true }),
+  setAudioModeAsync: jest.fn().mockResolvedValue(undefined),
+  useAudioRecorder: () => ({
+    prepareToRecordAsync: jest.fn().mockResolvedValue(undefined),
+    record: jest.fn(),
+    stop: jest.fn().mockResolvedValue(undefined),
+    uri: "file:///test-recording.m4a",
+    isRecording: false,
+  }),
 }));
 
 jest.mock("expo-haptics", () => ({
-  Haptics: {
-    impactAsync: jest.fn(),
-    notificationAsync: jest.fn(),
-    selectionAsync: jest.fn(),
-    ImpactFeedbackStyle: { Light: "light", Medium: "medium", Heavy: "heavy" },
-    NotificationFeedbackType: { Success: "success", Warning: "warning", Error: "error" },
-  },
+  impactAsync: jest.fn().mockResolvedValue(undefined),
+  notificationAsync: jest.fn().mockResolvedValue(undefined),
+  selectionAsync: jest.fn().mockResolvedValue(undefined),
+  ImpactFeedbackStyle: { Light: "light", Medium: "medium", Heavy: "heavy" },
+  NotificationFeedbackType: { Success: "success", Warning: "warning", Error: "error" },
 }));
 
 jest.mock("expo-speech", () => ({
-  Speech: {
-    speak: jest.fn(),
-  },
+  speak: jest.fn(),
 }));
 
 jest.mock("@react-native-async-storage/async-storage", () =>

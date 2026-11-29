@@ -15,6 +15,7 @@
     "forceConsistentCasingInFileNames": true,
     "resolveJsonModule": true,
     "skipLibCheck": true,
+    "ignoreDeprecations": "6.0",
     "baseUrl": ".",
     "paths": {
       "@/*": [
@@ -48,8 +49,7 @@
     "types": [
       "jest",
       "@testing-library/react-native",
-      "@types/react",
-      "@types/react-native"
+      "@types/react"
     ]
   },
   "include": [

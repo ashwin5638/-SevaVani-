@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { View, Text, TouchableOpacity, StyleSheet, ScrollView, ActivityIndicator, Alert, DatePicker } from "react-native";
+import { View, Text, TouchableOpacity, StyleSheet, ScrollView, ActivityIndicator, Alert } from "react-native";
 import { useTranslation } from "react-i18next";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { api } from "@/api/client";
@@ -9,7 +9,6 @@ export default function SummaryScreen() {
   const { t } = useTranslation();
   const queryClient = useQueryClient();
   const [selectedDate, setSelectedDate] = useState(new Date());
-  const [showDatePicker, setShowDatePicker] = useState(false);
 
   const { data: summary, isLoading, refetch } = useQuery({
     queryKey: ["summary", format(selectedDate, "yyyy-MM-dd")],
@@ -35,6 +34,12 @@ export default function SummaryScreen() {
     generateMutation.mutate(selectedDate);
   };
 
+  const changeDate = (days: number) => {
+    const nextDate = new Date(selectedDate);
+    nextDate.setDate(nextDate.getDate() + days);
+    if (nextDate <= new Date()) setSelectedDate(nextDate);
+  };
+
   return (
     <ScrollView style={styles.container} contentContainerStyle={styles.content}>
       <View style={styles.header}>
@@ -42,8 +47,14 @@ export default function SummaryScreen() {
       </View>
 
       <View style={styles.datePickerRow}>
-        <TouchableOpacity style={styles.dateButton} onPress={() => setShowDatePicker(true)}>
+        <TouchableOpacity style={styles.dateNavButton} onPress={() => changeDate(-1)}>
+          <Text style={styles.dateNavButtonText}>‹</Text>
+        </TouchableOpacity>
+        <View style={styles.dateButton}>
           <Text style={styles.dateButtonText}>{format(selectedDate, "MMM dd, yyyy")}</Text>
+        </View>
+        <TouchableOpacity style={styles.dateNavButton} onPress={() => changeDate(1)}>
+          <Text style={styles.dateNavButtonText}>›</Text>
         </TouchableOpacity>
         <TouchableOpacity style={[styles.generateButton, generateMutation.isPending && styles.buttonDisabled]} onPress={handleGenerate} disabled={generateMutation.isPending}>
           {generateMutation.isPending ? <ActivityIndicator color="#fff" /> : <Text style={styles.generateButtonText}>{t("summary.generate")}</Text>}
@@ -81,22 +92,6 @@ export default function SummaryScreen() {
         </View>
       )}
 
-      {showDatePicker && (
-        <View style={styles.datePickerOverlay}>
-          <View style={styles.datePickerContainer}>
-            <DatePicker
-              date={selectedDate}
-              mode="date"
-              onDateChange={setSelectedDate}
-              maximumDate={new Date()}
-              style={styles.datePicker}
-            />
-            <TouchableOpacity style={styles.datePickerDone} onPress={() => setShowDatePicker(false)}>
-              <Text style={styles.datePickerDoneText}>{t("common.done")}</Text>
-            </TouchableOpacity>
-          </View>
-        </View>
-      )}
     </ScrollView>
   );
 }
@@ -108,7 +103,7 @@ const styles = StyleSheet.create({
   title: { fontSize: 24, fontWeight: "700", color: "#1B5E20" },
   datePickerRow: { flexDirection: "row", gap: 12, marginBottom: 24 },
   dateButton: {
-    flex: 1,
+    flex: 2,
     padding: 16,
     backgroundColor: "#fff",
     borderRadius: 12,
@@ -117,6 +112,16 @@ const styles = StyleSheet.create({
     alignItems: "center",
   },
   dateButtonText: { fontSize: 16, fontWeight: "600", color: "#333" },
+  dateNavButton: {
+    width: 40,
+    padding: 16,
+    backgroundColor: "#fff",
+    borderRadius: 12,
+    borderWidth: 1,
+    borderColor: "#ddd",
+    alignItems: "center",
+  },
+  dateNavButtonText: { fontSize: 18, fontWeight: "600", color: "#2E7D32" },
   generateButton: {
     flex: 1,
     backgroundColor: "#2E7D32",
@@ -134,9 +139,4 @@ const styles = StyleSheet.create({
   summaryLabel: { fontSize: 13, color: "#666", marginTop: 4, textAlign: "center" },
   pdfButton: { marginTop: 16, padding: 16, backgroundColor: "#E8F5E9", borderRadius: 8, alignItems: "center" },
   pdfButtonText: { color: "#2E7D32", fontSize: 16, fontWeight: "600" },
-  datePickerOverlay: { position: "absolute", top: 0, left: 0, right: 0, bottom: 0, backgroundColor: "rgba(0,0,0,0.5)", justifyContent: "flex-end" },
-  datePickerContainer: { backgroundColor: "#fff", borderTopLeftRadius: 16, borderTopRightRadius: 16, padding: 16 },
-  datePicker: { height: 200 },
-  datePickerDone: { marginTop: 16, padding: 16, backgroundColor: "#2E7D32", borderRadius: 8, alignItems: "center" },
-  datePickerDoneText: { color: "#fff", fontSize: 16, fontWeight: "600" },
 });

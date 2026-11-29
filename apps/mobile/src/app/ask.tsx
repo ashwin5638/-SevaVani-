@@ -1,63 +1,74 @@
-import { useState, useRef, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import { View, Text, TouchableOpacity, StyleSheet, Alert, ActivityIndicator, ScrollView } from "react-native";
 import { useTranslation } from "react-i18next";
-import { Audio } from "expo-av";
+import {
+  RecordingPresets,
+  requestRecordingPermissionsAsync,
+  setAudioModeAsync,
+  useAudioRecorder,
+} from "expo-audio";
+import { randomUUID } from "expo-crypto";
 import { useHaptics } from "@/hooks/useHaptics";
 import { api } from "@/api/client";
-import { v4 as uuidv4 } from "uuid";
 
 export default function AskScreen() {
   const { t } = useTranslation();
   const { impactAsync } = useHaptics();
+  const recorder = useAudioRecorder(RecordingPresets.HIGH_QUALITY);
 
   const [recording, setRecording] = useState(false);
   const [processing, setProcessing] = useState(false);
   const [answer, setAnswer] = useState<string | null>(null);
   const [duration, setDuration] = useState(0);
 
-  const recorderRef = useRef<Audio.Recording | null>(null);
-  const durationIntervalRef = useRef<NodeJS.Timeout | null>(null);
+  const recordingRef = useRef(false);
+  const durationRef = useRef(0);
+  const durationIntervalRef = useRef<ReturnType<typeof setInterval> | null>(null);
   const noteIdRef = useRef<string>("");
 
   const MAX_DURATION = 30;
 
   const startRecording = async () => {
     try {
-      const permission = await Audio.requestPermissionsAsync();
+      const permission = await requestRecordingPermissionsAsync();
       if (!permission.granted) {
         Alert.alert(t("common.error"), "Microphone permission required");
         return;
       }
 
+      await setAudioModeAsync({ playsInSilentMode: true, allowsRecording: true });
       await impactAsync("heavy");
-      noteIdRef.current = uuidv4();
+      noteIdRef.current = randomUUID();
 
-      const recording = await Audio.Recording.createAsync(
-        Audio.RecordingOptionsPresets.HIGH_QUALITY
-      );
-      recorderRef.current = recording;
+      await recorder.prepareToRecordAsync();
+      recorder.record();
+
+      recordingRef.current = true;
       setRecording(true);
+      durationRef.current = 0;
       setDuration(0);
       setAnswer(null);
 
       durationIntervalRef.current = setInterval(() => {
-        setDuration((d) => {
-          if (d >= MAX_DURATION) {
-            stopRecording();
-            return d;
-          }
-          return d + 1;
-        });
+        durationRef.current += 1;
+        setDuration(durationRef.current);
+        if (durationRef.current >= MAX_DURATION) {
+          void stopRecording();
+        }
       }, 1000);
     } catch (error) {
-      Alert.alert(t("common.error"), "Failed to start recording");
+      Alert.alert(
+        t("common.error"),
+        `Failed to start recording: ${error instanceof Error ? error.message : String(error)}`
+      );
     }
   };
 
   const stopRecording = async () => {
-    if (!recorderRef.current) return;
+    if (!recordingRef.current) return;
 
     await impactAsync("medium");
+    recordingRef.current = false;
     setRecording(false);
     setProcessing(true);
 
@@ -66,25 +77,30 @@ export default function AskScreen() {
       durationIntervalRef.current = null;
     }
 
-    const uri = await recorderRef.current.stopAndUnloadAsync();
-    recorderRef.current = null;
-
-    await processQuery(uri);
+    try {
+      await recorder.stop();
+      const uri = recorder.uri;
+      if (!uri) throw new Error("Recording URI unavailable");
+      await processQuery(uri);
+    } catch (error) {
+      setProcessing(false);
+      Alert.alert(
+        t("common.error"),
+        `Failed to process recording: ${error instanceof Error ? error.message : String(error)}`
+      );
+    }
   };
 
   const processQuery = async (uri: string) => {
     try {
-      const audioData = await fetch(uri);
-      const blob = await audioData.blob();
-
       const formData = new FormData();
       formData.append("note_id", noteIdRef.current);
-      formData.append("duration_sec", duration.toString());
+      formData.append("duration_sec", durationRef.current.toString());
       formData.append("language", "hi");
       formData.append("audio", {
         uri,
-        type: "audio/aac",
-        name: `${noteIdRef.current}.aac`,
+        type: "audio/mp4",
+        name: `${noteIdRef.current}.m4a`,
       } as any);
 
       const res = await api.post("/v1/voice-query", formData, {

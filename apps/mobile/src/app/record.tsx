@@ -1,64 +1,80 @@
-import { useState, useEffect, useRef } from "react";
-import { View, Text, TouchableOpacity, StyleSheet, Alert, ActivityIndicator } from "react-native";
-import { useRouter } from "expo-router";
-import { useTranslation } from "react-i18next";
-import { Audio } from "expo-av";
-import { useHaptics } from "@/hooks/useHaptics";
-import { api } from "@/api/client";
-import { v4 as uuidv4 } from "uuid";
+import { useState, useEffect, useRef } from 'react';
+import { View, Text, TouchableOpacity, StyleSheet, Alert, ActivityIndicator } from 'react-native';
+import { useRouter } from 'expo-router';
+import { useTranslation } from 'react-i18next';
+import { Ionicons } from '@expo/vector-icons';
+import { SafeAreaView } from 'react-native-safe-area-context';
+import {
+  RecordingPresets,
+  requestRecordingPermissionsAsync,
+  setAudioModeAsync,
+  useAudioRecorder,
+} from 'expo-audio';
+import { randomUUID } from 'expo-crypto';
+import { useHaptics } from '@/hooks/useHaptics';
+import { api } from '@/api/client';
+import { borderRadius, colors, spacing } from '@/theme';
+import { MicButton } from '@/components/MicButton';
 
 export default function RecordScreen() {
   const router = useRouter();
   const { t } = useTranslation();
   const { impactAsync } = useHaptics();
+  const recorder = useAudioRecorder(RecordingPresets.HIGH_QUALITY);
 
   const [recording, setRecording] = useState(false);
   const [duration, setDuration] = useState(0);
   const [uploading, setUploading] = useState(false);
   const [uploadProgress, setUploadProgress] = useState(0);
+  const [backFocused, setBackFocused] = useState(false);
 
-  const recorderRef = useRef<Audio.Recording | null>(null);
-  const durationIntervalRef = useRef<NodeJS.Timeout | null>(null);
-  const noteIdRef = useRef<string>(uuidv4());
+  const recordingRef = useRef(false);
+  const durationRef = useRef(0);
+  const durationIntervalRef = useRef<ReturnType<typeof setInterval> | null>(null);
+  const noteIdRef = useRef<string>('');
 
   const MAX_DURATION = 60;
 
   const startRecording = async () => {
     try {
-      const permission = await Audio.requestPermissionsAsync();
+      const permission = await requestRecordingPermissionsAsync();
       if (!permission.granted) {
-        Alert.alert(t("common.error"), "Microphone permission required");
+        Alert.alert(t('common.error'), 'Microphone permission required');
         return;
       }
 
-      await impactAsync("heavy");
-      noteIdRef.current = uuidv4();
+      await setAudioModeAsync({ playsInSilentMode: true, allowsRecording: true });
+      await impactAsync('heavy');
+      noteIdRef.current = randomUUID();
 
-      const recording = await Audio.Recording.createAsync(
-        Audio.RecordingOptionsPresets.HIGH_QUALITY
-      );
-      recorderRef.current = recording;
+      await recorder.prepareToRecordAsync();
+      recorder.record();
+
+      recordingRef.current = true;
       setRecording(true);
+      durationRef.current = 0;
       setDuration(0);
 
       durationIntervalRef.current = setInterval(() => {
-        setDuration((d) => {
-          if (d >= MAX_DURATION) {
-            stopRecording();
-            return d;
-          }
-          return d + 1;
-        });
+        durationRef.current += 1;
+        setDuration(durationRef.current);
+        if (durationRef.current >= MAX_DURATION) {
+          void stopRecording();
+        }
       }, 1000);
     } catch (error) {
-      Alert.alert(t("common.error"), "Failed to start recording");
+      Alert.alert(
+        t('common.error'),
+        `Failed to start recording: ${error instanceof Error ? error.message : String(error)}`
+      );
     }
   };
 
   const stopRecording = async () => {
-    if (!recorderRef.current) return;
+    if (!recordingRef.current) return;
 
-    await impactAsync("medium");
+    await impactAsync('medium');
+    recordingRef.current = false;
     setRecording(false);
 
     if (durationIntervalRef.current) {
@@ -66,10 +82,17 @@ export default function RecordScreen() {
       durationIntervalRef.current = null;
     }
 
-    const uri = await recorderRef.current.stopAndUnloadAsync();
-    recorderRef.current = null;
-
-    await uploadAudio(uri);
+    try {
+      await recorder.stop();
+      const uri = recorder.uri;
+      if (!uri) throw new Error('Recording URI unavailable');
+      await uploadAudio(uri);
+    } catch (error) {
+      Alert.alert(
+        t('common.error'),
+        `Failed to stop recording: ${error instanceof Error ? error.message : String(error)}`
+      );
+    }
   };
 
   const uploadAudio = async (uri: string) => {
@@ -77,23 +100,20 @@ export default function RecordScreen() {
     setUploadProgress(0);
 
     try {
-      const audioData = await fetch(uri);
-      const blob = await audioData.blob();
-
       const formData = new FormData();
-      formData.append("note_id", noteIdRef.current);
-      formData.append("duration_sec", duration.toString());
-      formData.append("language", "hi"); // TODO: get from worker settings
-      formData.append("recorded_at", new Date().toISOString());
-      formData.append("audio", {
+      formData.append('note_id', noteIdRef.current);
+      formData.append('duration_sec', durationRef.current.toString());
+      formData.append('language', 'hi'); // TODO: get from worker settings
+      formData.append('recorded_at', new Date().toISOString());
+      formData.append('audio', {
         uri,
-        type: "audio/aac",
-        name: `${noteIdRef.current}.aac`,
+        type: 'audio/mp4',
+        name: `${noteIdRef.current}.m4a`,
       } as any);
 
-      await api.post("/v1/voice-notes", formData, {
-        headers: { "Content-Type": "multipart/form-data" },
-        onUploadProgress: (progressEvent) => {
+      await api.post('/v1/voice-notes', formData, {
+        headers: { 'Content-Type': 'multipart/form-data' },
+        onUploadProgress: progressEvent => {
           if (progressEvent.total) {
             setUploadProgress(Math.round((progressEvent.loaded * 100) / progressEvent.total));
           }
@@ -101,15 +121,12 @@ export default function RecordScreen() {
       });
 
       router.push(`/review/${noteIdRef.current}`);
-    } catch (error: any) {
-      Alert.alert(
-        t("record.uploadFailed"),
-        "",
-        [
-          { text: t("common.cancel"), style: "cancel" },
-          { text: t("record.retryUpload"), onPress: () => uploadAudio(uri) },
-        ]
-      );
+    } catch (error) {
+      const message = error instanceof Error ? error.message : String(error);
+      Alert.alert(t('record.uploadFailed'), message, [
+        { text: t('common.cancel'), style: 'cancel' },
+        { text: t('record.retryUpload'), onPress: () => uploadAudio(uri) },
+      ]);
     } finally {
       setUploading(false);
     }
@@ -118,7 +135,7 @@ export default function RecordScreen() {
   const formatTime = (seconds: number) => {
     const mins = Math.floor(seconds / 60);
     const secs = seconds % 60;
-    return `${mins}:${secs.toString().padStart(2, "0")}`;
+    return `${mins}:${secs.toString().padStart(2, '0')}`;
   };
 
   useEffect(() => {
@@ -130,118 +147,158 @@ export default function RecordScreen() {
   }, []);
 
   return (
-    <View style={styles.container}>
+    <SafeAreaView style={styles.container} edges={['top', 'bottom']}>
       <View style={styles.header}>
-        <TouchableOpacity onPress={() => router.back()} style={styles.backButton}>
-          <Text style={styles.backText}>←</Text>
+        <TouchableOpacity
+          onPress={() => router.back()}
+          style={[styles.backButton, backFocused && styles.focusedBackButton]}
+          accessibilityRole="button"
+          accessibilityLabel={t('common.back')}
+          focusable
+          hitSlop={8}
+          onFocus={() => setBackFocused(true)}
+          onBlur={() => setBackFocused(false)}
+          activeOpacity={0.75}
+        >
+          <Ionicons name="arrow-back" size={22} color={colors.text.primary} />
         </TouchableOpacity>
-        <Text style={styles.title}>{t("record.startRecording")}</Text>
+        <Text style={styles.title} numberOfLines={1}>
+          {t('record.startRecording')}
+        </Text>
       </View>
 
       <View style={styles.centerContainer}>
         {!recording && !uploading && (
-          <TouchableOpacity
-            style={[
-              styles.recordButton,
-              { width: 120, height: 120, borderRadius: 60 },
-            ]}
-            onPress={startRecording}
-            activeOpacity={0.9}
-          >
-            <View style={styles.recordInner}>
-              <View style={styles.recordDot} />
+          <>
+            <Text style={styles.instruction}>{t('home.tapToRecord')}</Text>
+            <View style={styles.recordWell}>
+              <MicButton
+                onPress={startRecording}
+                size={120}
+                accessibilityLabel={t('record.startRecording')}
+              />
             </View>
-          </TouchableOpacity>
+          </>
         )}
 
         {recording && (
-          <TouchableOpacity
-            style={[
-              styles.recordButton,
-              styles.recording,
-              { width: 120, height: 120, borderRadius: 60 },
-            ]}
-            onPress={stopRecording}
-            activeOpacity={0.9}
-          >
-            <View style={styles.recordInner}>
-              <View style={styles.recordSquare} />
+          <>
+            <Text style={styles.instruction}>{t('home.recording')}</Text>
+            <View style={styles.recordWell}>
+              <MicButton
+                onPress={stopRecording}
+                size={120}
+                recording
+                accessibilityLabel={t('record.stopRecording')}
+              />
             </View>
-          </TouchableOpacity>
+          </>
         )}
 
         {uploading && (
           <View style={styles.uploadContainer}>
-            <ActivityIndicator size="large" color="#2E7D32" />
-            <Text style={styles.uploadText}>{t("record.uploading")} {uploadProgress}%</Text>
+            <ActivityIndicator size="large" color={colors.primary[600]} />
+            <Text style={styles.uploadText}>
+              {t('record.uploading')} {uploadProgress}%
+            </Text>
+            <View
+              style={styles.progressTrack}
+              accessibilityRole="progressbar"
+              accessibilityValue={{ min: 0, max: 100, now: uploadProgress }}
+            >
+              <View style={[styles.progressFill, { width: `${uploadProgress}%` }]} />
+            </View>
           </View>
         )}
 
-        {(recording || uploading) && (
-          <Text style={styles.timer}>{formatTime(duration)}</Text>
-        )}
+        {(recording || uploading) && <Text style={styles.timer}>{formatTime(duration)}</Text>}
 
-        {recording && (
-          <Text style={styles.maxDuration}>{t("record.maxDuration")}</Text>
-        )}
+        {recording && <Text style={styles.maxDuration}>{t('record.maxDuration')}</Text>}
       </View>
-    </View>
+    </SafeAreaView>
   );
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: "#F5F5F5" },
+  container: { flex: 1, backgroundColor: colors.background },
   header: {
-    flexDirection: "row",
-    alignItems: "center",
-    padding: 16,
-    backgroundColor: "#fff",
-    borderBottomWidth: 1,
-    borderBottomColor: "#eee",
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingHorizontal: spacing.md,
+    paddingVertical: spacing.sm,
   },
-  backButton: { padding: 8 },
-  backText: { fontSize: 24, color: "#333" },
-  title: { flex: 1, fontSize: 18, fontWeight: "600", color: "#333", textAlign: "center" },
-  centerContainer: { flex: 1, justifyContent: "center", alignItems: "center", padding: 32 },
-  recordButton: {
-    backgroundColor: "#2E7D32",
-    justifyContent: "center",
-    alignItems: "center",
-    shadowColor: "#2E7D32",
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.3,
-    shadowRadius: 8,
-    elevation: 6,
+  backButton: {
+    width: 44,
+    height: 44,
+    borderRadius: borderRadius.md,
+    borderWidth: 2,
+    borderColor: colors.background,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
-  recording: {
-    backgroundColor: "#C62828",
-    shadowColor: "#C62828",
+  focusedBackButton: { borderColor: colors.primary[900] },
+  title: {
+    flex: 1,
+    marginLeft: spacing.sm,
+    fontSize: 20,
+    lineHeight: 27,
+    fontWeight: '700',
+    color: colors.text.primary,
   },
-  recordInner: { justifyContent: "center", alignItems: "center" },
-  recordDot: {
-    width: 48,
-    height: 48,
-    borderRadius: 24,
-    backgroundColor: "#fff",
+  centerContainer: { flex: 1, justifyContent: 'center', alignItems: 'center', padding: spacing.lg },
+  instruction: {
+    marginBottom: spacing.lg,
+    color: colors.text.secondary,
+    textAlign: 'center',
+    fontSize: 16,
+    lineHeight: 24,
   },
-  recordSquare: {
-    width: 36,
-    height: 36,
-    borderRadius: 4,
-    backgroundColor: "#fff",
+  recordWell: {
+    width: 164,
+    height: 164,
+    borderRadius: 82,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: colors.neutral[100],
+    borderWidth: 1,
+    borderColor: colors.primary[100],
   },
   timer: {
-    marginTop: 24,
-    fontSize: 48,
-    fontWeight: "300",
-    color: "#333",
-    fontFamily: "monospace",
+    marginTop: spacing.lg,
+    fontSize: 44,
+    lineHeight: 52,
+    fontWeight: '600',
+    color: colors.text.primary,
+    fontVariant: ['tabular-nums'],
   },
   maxDuration: {
-    marginTop: 8,
+    marginTop: spacing.sm,
     fontSize: 14,
-    color: "#999",
+    lineHeight: 20,
+    color: colors.text.secondary,
   },
-  uploadContainer: { alignItems: "center" },
-  uploadText: { marginTop: 12, fontSize: 16, color: "#666" },
+  uploadContainer: {
+    width: '100%',
+    maxWidth: 280,
+    alignItems: 'center',
+    padding: spacing.lg,
+    backgroundColor: colors.surface,
+    borderRadius: borderRadius.xl,
+    borderWidth: 1,
+    borderColor: colors.border,
+  },
+  uploadText: { marginTop: spacing.md, fontSize: 16, lineHeight: 22, color: colors.text.primary },
+  progressTrack: {
+    width: '100%',
+    height: 8,
+    marginTop: spacing.md,
+    overflow: 'hidden',
+    borderRadius: borderRadius.full,
+    backgroundColor: colors.primary[50],
+  },
+  progressFill: {
+    height: '100%',
+    borderRadius: borderRadius.full,
+    backgroundColor: colors.primary[600],
+  },
 });

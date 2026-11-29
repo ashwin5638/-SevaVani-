@@ -375,9 +375,12 @@ PostgreSQL runs in the `postgres` Docker container (see section 10.2). In the Py
 
 | Method | Path | Purpose |
 |---|---|---|
-| POST | `/v1/auth/otp/send` | Send OTP to phone |
-| POST | `/v1/auth/otp/verify` | Verify, return JWT + refresh token |
+| POST | `/v1/auth/register` | Create worker account (email + password), returns JWT + refresh token |
+| POST | `/v1/auth/login` | Email + password login, returns JWT + refresh token |
+| POST | `/v1/auth/otp/send` | Send OTP to phone (legacy) |
+| POST | `/v1/auth/otp/verify` | Verify OTP, return JWT + refresh token (legacy) |
 | POST | `/v1/auth/refresh` | Rotate token |
+| GET | `/v1/auth/me` | Current worker profile |
 | POST | `/v1/devices` | Register FCM token |
 | POST | `/v1/voice-notes` | Upload audio (multipart) with client-generated UUID (idempotent) |
 | GET | `/v1/voice-notes/{id}` | Processing status, transcript, extraction, alerts |

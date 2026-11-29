@@ -4,15 +4,29 @@ import { useRouter, useLocalSearchParams } from "expo-router";
 import { useTranslation } from "react-i18next";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { api } from "@/api/client";
-import { Speech } from "expo-speech";
-import { ExtractedVisit } from "@/api/generated/schema";
+import * as Speech from "expo-speech";
+
+type ExtractedVisit = {
+  beneficiary_name?: string;
+  ward?: string;
+  beneficiary_type?: string;
+  gestation_weeks?: number;
+  bp?: { systolic: number; diastolic: number };
+  hemoglobin?: number;
+  weight_kg?: number;
+  symptoms?: string[];
+  ifa_tablets_given?: number;
+  vaccines_given?: string[];
+  counselling?: string[];
+  next_visit?: { relative?: string; date?: string };
+};
 
 const STATUS_MESSAGES: Record<string, string> = {
   UPLOADED: "review.processing",
-  TRANSCRIBED: "review.transcribing",
-  EXTRACTED: "review.extracting",
+  TRANSCRIBED: "review.extracting",
+  EXTRACTED: "review.readyForReview",
   CONFIRMED: "review.readyForReview",
-  FAILED: "review.processing",
+  FAILED: "review.failed",
 };
 
 export default function ReviewScreen() {
@@ -30,7 +44,10 @@ export default function ReviewScreen() {
       const res = await api.get(`/v1/voice-notes/${noteId}`);
       return res.data;
     },
-    refetchInterval: (data) => (data?.status === "EXTRACTED" || data?.status === "CONFIRMED") ? false : 1500,
+    refetchInterval: (query) =>
+      ["EXTRACTED", "CONFIRMED", "FAILED"].includes(query.state.data?.status)
+        ? false
+        : 1500,
     enabled: !!noteId,
   });
 
@@ -150,7 +167,7 @@ export default function ReviewScreen() {
   );
 }
 
-function renderField(label: string, value: string | null, t: any) {
+function renderField(label: string, value: string | null | undefined, t: any) {
   if (!value) return null;
   return (
     <View key={label} style={styles.fieldRow}>

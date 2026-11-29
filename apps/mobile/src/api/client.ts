@@ -1,6 +1,6 @@
 import axios, { AxiosError, AxiosInstance, AxiosRequestConfig, AxiosResponse, InternalAxiosRequestConfig } from "axios";
 
-const API_URL = process.env.EXPO_PUBLIC_API_URL || "http://10.0.2.2:8000";
+const API_URL = (process.env.EXPO_PUBLIC_API_URL || "http://10.0.2.2:8000").replace(/\/+$/, "");
 
 interface AuthHandlers {
   getAccessToken: () => string | null;
@@ -32,7 +32,7 @@ class ApiClient {
     }
 
     const instance = axiosLib.create({
-      baseURL: `${API_URL}/api`,
+      baseURL: API_URL,
       timeout: 30000,
       headers: {
         "Content-Type": "application/json",
@@ -79,24 +79,24 @@ class ApiClient {
     return instance;
   }
 
-  get<T = any, R = AxiosResponse<T>, D = any>(url: string, config?: AxiosRequestConfig<D>): Promise<R> {
-    return this.getClient().get<T, R, D>(url, config);
+  get<T = any, D = any>(url: string, config?: AxiosRequestConfig<D>): Promise<AxiosResponse<T, D>> {
+    return this.getClient().get<T, AxiosResponse<T, D>, D>(url, config);
   }
 
-  post<T = any, R = AxiosResponse<T>, D = any>(url: string, data?: D, config?: AxiosRequestConfig<D>): Promise<R> {
-    return this.getClient().post<T, R, D>(url, data, config);
+  post<T = any, D = any>(url: string, data?: D, config?: AxiosRequestConfig<D>): Promise<AxiosResponse<T, D>> {
+    return this.getClient().post<T, AxiosResponse<T, D>, D>(url, data, config);
   }
 
-  put<T = any, R = AxiosResponse<T>, D = any>(url: string, data?: D, config?: AxiosRequestConfig<D>): Promise<R> {
-    return this.getClient().put<T, R, D>(url, data, config);
+  put<T = any, D = any>(url: string, data?: D, config?: AxiosRequestConfig<D>): Promise<AxiosResponse<T, D>> {
+    return this.getClient().put<T, AxiosResponse<T, D>, D>(url, data, config);
   }
 
-  patch<T = any, R = AxiosResponse<T>, D = any>(url: string, data?: D, config?: AxiosRequestConfig<D>): Promise<R> {
-    return this.getClient().patch<T, R, D>(url, data, config);
+  patch<T = any, D = any>(url: string, data?: D, config?: AxiosRequestConfig<D>): Promise<AxiosResponse<T, D>> {
+    return this.getClient().patch<T, AxiosResponse<T, D>, D>(url, data, config);
   }
 
-  delete<T = any, R = AxiosResponse<T>, D = any>(url: string, config?: AxiosRequestConfig<D>): Promise<R> {
-    return this.getClient().delete<T, R, D>(url, config);
+  delete<T = any, D = any>(url: string, config?: AxiosRequestConfig<D>): Promise<AxiosResponse<T, D>> {
+    return this.getClient().delete<T, AxiosResponse<T, D>, D>(url, config);
   }
 }
 

@@ -50,6 +50,8 @@ services:
       dockerfile: Dockerfile
     container_name: sevavani-api
     restart: unless-stopped
+    env_file:
+      - ./apps/api/.env
     ports: ["8000:8000"]
     environment:
       - APP_ENV=development
@@ -60,10 +62,7 @@ services:
       - JWT_REFRESH_SECRET=dev-refresh-secret-change-in-production-min-32-chars
       - USE_LOCAL_STORAGE=true
       - LOCAL_STORAGE_PATH=/app/local-storage
-      - GROQ_API_KEY=
-      - ANTHROPIC_API_KEY=
       - STT_PROVIDER=groq
-      - LLM_MODEL=claude-sonnet-4-6
     volumes:
       - ./apps/api:/app
       - api_local_storage:/app/local-storage
@@ -80,6 +79,8 @@ services:
       dockerfile: Dockerfile
     container_name: sevavani-worker
     restart: unless-stopped
+    env_file:
+      - ./apps/api/.env
     environment:
       - APP_ENV=development
       - DATABASE_URL=postgresql+asyncpg://sevavani:sevavani@postgres:5432/sevavani
@@ -88,10 +89,7 @@ services:
       - JWT_REFRESH_SECRET=dev-refresh-secret-change-in-production-min-32-chars
       - USE_LOCAL_STORAGE=true
       - LOCAL_STORAGE_PATH=/app/local-storage
-      - GROQ_API_KEY=
-      - ANTHROPIC_API_KEY=
       - STT_PROVIDER=groq
-      - LLM_MODEL=claude-sonnet-4-6
     volumes:
       - ./apps/api:/app
       - api_local_storage:/app/local-storage
@@ -100,7 +98,7 @@ services:
         condition: service_healthy
       redis:
         condition: service_healthy
-    command: uv run celery -A app.pipeline.celery_app worker --loglevel=info --concurrency=2
+    command: uv run celery -A app.pipeline.celery_app worker --loglevel=info --concurrency=2 --queues=celery,stt
 
 volumes:
   pgdata: {}

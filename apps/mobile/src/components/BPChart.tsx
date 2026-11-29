@@ -1,11 +1,5 @@
 import { View, Text, StyleSheet, Dimensions } from "react-native";
-import {
-  VictoryChart,
-  VictoryLine,
-  VictoryAxis,
-  VictoryTheme,
-  VictoryTooltip,
-} from "victory-native";
+import { Line, Polyline, Svg, Text as SvgText } from "react-native-svg";
 
 interface BPDataPoint {
   date: string;
@@ -18,30 +12,38 @@ interface BPChartProps {
 }
 
 const { width } = Dimensions.get("window");
-const CHART_WIDTH = width - 32;
+const CHART_WIDTH = Math.max(width - 32, 240);
 const CHART_HEIGHT = 200;
+const PADDING = { left: 38, right: 12, top: 12, bottom: 34 };
+const PLOT_WIDTH = CHART_WIDTH - PADDING.left - PADDING.right;
+const PLOT_HEIGHT = CHART_HEIGHT - PADDING.top - PADDING.bottom;
 
 export const BPChart = ({ data }: BPChartProps) => {
   if (!data || data.length === 0) return null;
 
   const sortedData = [...data].sort((a, b) => new Date(a.date).getTime() - new Date(b.date).getTime());
 
-  const systolicData = sortedData.map((d, i) => ({
-    x: i,
-    y: d.systolic,
-    date: d.date,
-  }));
-
-  const diastolicData = sortedData.map((d, i) => ({
-    x: i,
-    y: d.diastolic,
-    date: d.date,
-  }));
-
-  const maxSystolic = Math.max(...systolicData.map(d => d.y));
-  const minDiastolic = Math.min(...diastolicData.map(d => d.y));
+  const maxSystolic = Math.max(...sortedData.map((d) => d.systolic));
+  const minDiastolic = Math.min(...sortedData.map((d) => d.diastolic));
   const maxY = Math.max(maxSystolic + 20, 180);
   const minY = Math.min(minDiastolic - 10, 40);
+  const range = Math.max(maxY - minY, 1);
+
+  const xFor = (index: number) =>
+    sortedData.length === 1
+      ? PADDING.left + PLOT_WIDTH / 2
+      : PADDING.left + (index / (sortedData.length - 1)) * PLOT_WIDTH;
+  const yFor = (value: number) => PADDING.top + ((maxY - value) / range) * PLOT_HEIGHT;
+
+  const systolicPoints = sortedData
+    .map((d, i) => `${xFor(i)},${yFor(d.systolic)}`)
+    .join(" ");
+  const diastolicPoints = sortedData
+    .map((d, i) => `${xFor(i)},${yFor(d.diastolic)}`)
+    .join(" ");
+
+  const yTicks = [90, 120, 140, 160, 180].filter((tick) => tick >= minY && tick <= maxY);
+  const labelStep = Math.max(1, Math.ceil(sortedData.length / 4));
 
   return (
     <View style={styles.container}>
@@ -55,60 +57,47 @@ export const BPChart = ({ data }: BPChartProps) => {
           <Text style={styles.legendText}>Diastolic</Text>
         </View>
       </View>
-      <VictoryChart
-        width={CHART_WIDTH}
-        height={CHART_HEIGHT}
-        domainPadding={{ x: 20, y: 10 }}
-        theme={VictoryTheme.material}
-      >
-        <VictoryAxis
-          tickValues={sortedData.map((_, i) => i)}
-          tickFormat={(value) => {
-            const d = sortedData[value];
-            return d ? new Date(d.date).toLocaleDateString("en-US", { month: "short", day: "numeric" }) : "";
-          }}
-          style={{
-            axis: { stroke: "#ddd" },
-            tickLabels: { fontSize: 10, fill: "#666", angle: -45 },
-            ticks: { stroke: "#ddd" },
-          }}
-        />
-        <VictoryAxis
-          dependentAxis
-          domain={[minY, maxY]}
-          tickValues={[90, 120, 140, 160, 180]}
-          style={{
-            axis: { stroke: "#ddd" },
-            tickLabels: { fontSize: 10, fill: "#666" },
-            ticks: { stroke: "#ddd" },
-            grid: { stroke: "#f0f0f0", strokeDasharray: "4,2" },
-          }}
-        />
-        <VictoryLine
-          data={systolicData}
-          x="x"
-          y="y"
-          interpolation="natural"
-          style={{
-            data: { stroke: "#C62828", strokeWidth: 2 },
-            labels: { fontSize: 10, fill: "#C62828" },
-          }}
-          labels={(d) => `${d.y}`}
-          labelComponent={<VictoryTooltip />}
-        />
-        <VictoryLine
-          data={diastolicData}
-          x="x"
-          y="y"
-          interpolation="natural"
-          style={{
-            data: { stroke: "#1976D2", strokeWidth: 2 },
-            labels: { fontSize: 10, fill: "#1976D2" },
-          }}
-          labels={(d) => `${d.y}`}
-          labelComponent={<VictoryTooltip />}
-        />
-      </VictoryChart>
+      <Svg width={CHART_WIDTH} height={CHART_HEIGHT}>
+        {yTicks.map((tick) => (
+          <Line
+            key={`grid-${tick}`}
+            x1={PADDING.left}
+            x2={CHART_WIDTH - PADDING.right}
+            y1={yFor(tick)}
+            y2={yFor(tick)}
+            stroke="#f0f0f0"
+            strokeDasharray="4 2"
+          />
+        ))}
+        {yTicks.map((tick) => (
+          <SvgText
+            key={`label-${tick}`}
+            x={PADDING.left - 6}
+            y={yFor(tick) + 3}
+            fill="#666"
+            fontSize={10}
+            textAnchor="end"
+          >
+            {tick}
+          </SvgText>
+        ))}
+        {sortedData.map((d, i) =>
+          i % labelStep === 0 || i === sortedData.length - 1 ? (
+            <SvgText
+              key={`x-${i}`}
+              x={xFor(i)}
+              y={CHART_HEIGHT - 10}
+              fill="#666"
+              fontSize={10}
+              textAnchor="middle"
+            >
+              {new Date(d.date).toLocaleDateString("en-US", { month: "short", day: "numeric" })}
+            </SvgText>
+          ) : null
+        )}
+        <Polyline points={systolicPoints} fill="none" stroke="#C62828" strokeWidth={2} />
+        <Polyline points={diastolicPoints} fill="none" stroke="#1976D2" strokeWidth={2} />
+      </Svg>
     </View>
   );
 };

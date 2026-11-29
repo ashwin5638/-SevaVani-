@@ -1,4 +1,5 @@
 from fastapi import HTTPException, Request
+from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 from pydantic import ValidationError
 from sqlalchemy.exc import IntegrityError
@@ -54,6 +55,20 @@ async def validation_exception_handler(request: Request, exc: ValidationError) -
     return JSONResponse(
         status_code=422,
         content={"error": {"code": "VALIDATION_ERROR", "message": "Invalid input", "details": exc.errors()}},
+    )
+
+
+async def request_validation_exception_handler(request: Request, exc: RequestValidationError) -> JSONResponse:
+    errors = exc.errors()
+    logger.warning("request_validation_error", errors=errors, path=request.url.path)
+    first = errors[0] if errors else {}
+    msg = first.get("msg") or "Invalid input"
+    loc = first.get("loc", [])
+    field = loc[-1] if loc and isinstance(loc[-1], str) else None
+    message = f"{field}: {msg}" if field and field != "body" else msg
+    return JSONResponse(
+        status_code=422,
+        content={"error": {"code": "VALIDATION_ERROR", "message": message, "details": errors}},
     )
 
 

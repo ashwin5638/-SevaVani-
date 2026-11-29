@@ -25,3 +25,18 @@ export const NetworkBanner = () => {
     </Animated.View>
   );
 };
+
+const styles = StyleSheet.create({
+  banner: {
+    position: "absolute",
+    top: 0,
+    left: 0,
+    right: 0,
+    paddingVertical: 8,
+    alignItems: "center",
+  },
+  bannerHidden: { backgroundColor: "#2E7D32" },
+  bannerVisible: { backgroundColor: "#C62828" },
+  bannerContent: { paddingHorizontal: 16 },
+  bannerText: { color: "#fff", fontSize: 13, fontWeight: "600" },
+});

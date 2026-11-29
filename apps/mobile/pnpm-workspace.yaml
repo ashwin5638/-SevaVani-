@@ -1,2 +1,3 @@
 allowBuilds:
   react-native-screens: true
+  "@parcel/watcher": true

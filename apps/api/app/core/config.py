@@ -47,6 +47,7 @@ class Settings(BaseSettings):
     # AI Providers
     groq_api_key: Optional[str] = Field(default=None, alias="GROQ_API_KEY")
     groq_stt_model: str = Field(default="whisper-large-v3", alias="GROQ_STT_MODEL")
+    groq_llm_model: str = Field(default="openai/gpt-oss-120b", alias="GROQ_LLM_MODEL")
     anthropic_api_key: Optional[str] = Field(default=None, alias="ANTHROPIC_API_KEY")
     stt_provider: str = Field(default="groq", alias="STT_PROVIDER")
     llm_model: str = Field(default="claude-sonnet-4-6", alias="LLM_MODEL")

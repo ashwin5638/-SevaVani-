@@ -1,6 +1,8 @@
 from contextlib import asynccontextmanager
 from fastapi import FastAPI
+from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
+from pydantic import ValidationError
 import structlog
 from app.core.config import settings
 from app.core.logging import setup_logging, get_logger
@@ -8,6 +10,7 @@ from app.core.errors import (
     AppException,
     app_exception_handler,
     validation_exception_handler,
+    request_validation_exception_handler,
     integrity_exception_handler,
     generic_exception_handler,
 )
@@ -50,6 +53,8 @@ app.add_middleware(
 )
 
 app.add_exception_handler(AppException, app_exception_handler)
+app.add_exception_handler(RequestValidationError, request_validation_exception_handler)
+app.add_exception_handler(ValidationError, validation_exception_handler)
 app.add_exception_handler(Exception, generic_exception_handler)
 
 app.include_router(auth.router, prefix="/v1")

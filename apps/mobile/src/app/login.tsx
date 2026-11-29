@@ -1,97 +1,112 @@
 import { useState } from "react";
-import { View, Text, TextInput, TouchableOpacity, StyleSheet, Alert, ActivityIndicator } from "react-native";
+import {
+  View,
+  Text,
+  TextInput,
+  TouchableOpacity,
+  StyleSheet,
+  Alert,
+  ActivityIndicator,
+  KeyboardAvoidingView,
+  Platform,
+  ScrollView,
+} from "react-native";
 import { useRouter } from "expo-router";
 import { useTranslation } from "react-i18next";
-import { api } from "@/api/client";
 import { useAuth } from "@/hooks/useAuth";
+import { getApiErrorMessage } from "@/api/errors";
 
 export default function LoginScreen() {
   const router = useRouter();
   const { t } = useTranslation();
   const { login } = useAuth();
-  const [phone, setPhone] = useState("");
-  const [otp, setOtp] = useState("");
-  const [step, setStep] = useState<"phone" | "otp">("phone");
+  const [email, setEmail] = useState("");
+  const [password, setPassword] = useState("");
+  const [showPassword, setShowPassword] = useState(false);
   const [loading, setLoading] = useState(false);
 
-  const handleSendOTP = async () => {
-    if (!phone.trim()) {
-      Alert.alert(t("common.error"), t("auth.enterPhone"));
+  const handleLogin = async () => {
+    if (!email.trim() || !password) {
+      Alert.alert(t("common.error"), t("auth.enterEmailAndPassword"));
       return;
     }
-    setLoading(true);
-    try {
-      await api.post("/v1/auth/otp/send", { phone });
-      setStep("otp");
-      Alert.alert(t("auth.otpSent"), t("auth.otpSent", { phone }));
-    } catch (error: any) {
-      Alert.alert(t("common.error"), error.response?.data?.error?.message || t("common.error"));
-    } finally {
-      setLoading(false);
-    }
-  };
 
-  const handleVerifyOTP = async () => {
-    if (!otp.trim() || otp.length !== 6) {
-      Alert.alert(t("common.error"), t("auth.enterOTP"));
-      return;
-    }
     setLoading(true);
     try {
-      await login(phone, otp);
+      await login(email.trim(), password);
       router.replace("/");
-    } catch (error: any) {
-      Alert.alert(t("common.error"), error.response?.data?.error?.message || t("common.error"));
+    } catch (error) {
+      Alert.alert(t("common.error"), getApiErrorMessage(error, t("auth.loginFailed")));
     } finally {
       setLoading(false);
     }
   };
 
   return (
-    <View style={styles.container}>
-      <View style={styles.card}>
-        <Text style={styles.title}>{t("app.name")}</Text>
-        <Text style={styles.subtitle}>{t("app.tagline")}</Text>
+    <KeyboardAvoidingView
+      style={styles.container}
+      behavior={Platform.OS === "ios" ? "padding" : "height"}
+    >
+      <ScrollView contentContainerStyle={styles.scrollContent} keyboardShouldPersistTaps="handled">
+        <View style={styles.card}>
+          <Text style={styles.title}>{t("app.name")}</Text>
+          <Text style={styles.subtitle}>{t("app.tagline")}</Text>
 
-        {step === "phone" && (
-          <>
-            <Text style={styles.label}>{t("auth.enterPhone")}</Text>
-            <TextInput
-              style={styles.input}
-              value={phone}
-              onChangeText={setPhone}
-              keyboardType="phone-pad"
-              placeholder="+91XXXXXXXXXX"
-              autoFocus
-            />
-            <TouchableOpacity style={[styles.button, loading && styles.buttonDisabled]} onPress={handleSendOTP} disabled={loading}>
-              {loading ? <ActivityIndicator color="#fff" /> : <Text style={styles.buttonText}>{t("auth.sendOTP")}</Text>}
-            </TouchableOpacity>
-          </>
-        )}
+          <Text style={styles.label}>{t("auth.email")}</Text>
+          <TextInput
+            style={styles.input}
+            value={email}
+            onChangeText={setEmail}
+            keyboardType="email-address"
+            autoCapitalize="none"
+            autoCorrect={false}
+            autoComplete="email"
+            textContentType="username"
+            placeholder="you@example.com"
+            editable={!loading}
+          />
 
-        {step === "otp" && (
-          <>
-            <Text style={styles.label}>{t("auth.enterOTP")}</Text>
+          <Text style={styles.label}>{t("auth.password")}</Text>
+          <View style={styles.passwordRow}>
             <TextInput
-              style={[styles.input, styles.otpInput]}
-              value={otp}
-              onChangeText={setOtp}
-              keyboardType="number-pad"
-              maxLength={6}
-              placeholder="######"
-              autoFocus
+              style={[styles.input, styles.passwordInput]}
+              value={password}
+              onChangeText={setPassword}
+              secureTextEntry={!showPassword}
+              autoCapitalize="none"
+              autoCorrect={false}
+              autoComplete="password"
+              textContentType="password"
+              placeholder="••••••••"
+              editable={!loading}
+              onSubmitEditing={handleLogin}
             />
-            <TouchableOpacity style={[styles.button, loading && styles.buttonDisabled]} onPress={handleVerifyOTP} disabled={loading}>
-              {loading ? <ActivityIndicator color="#fff" /> : <Text style={styles.buttonText}>{t("auth.verifyOTP")}</Text>}
+            <TouchableOpacity
+              style={styles.showButton}
+              onPress={() => setShowPassword((visible) => !visible)}
+            >
+              <Text style={styles.showButtonText}>{showPassword ? t("auth.hide") : t("auth.show")}</Text>
             </TouchableOpacity>
-            <TouchableOpacity style={styles.secondaryButton} onPress={() => setStep("phone")}>
-              <Text style={styles.secondaryButtonText}>{t("common.back")}</Text>
-            </TouchableOpacity>
-          </>
-        )}
-      </View>
-    </View>
+          </View>
+
+          <TouchableOpacity
+            style={[styles.button, loading && styles.buttonDisabled]}
+            onPress={handleLogin}
+            disabled={loading}
+          >
+            {loading ? (
+              <ActivityIndicator color="#fff" />
+            ) : (
+              <Text style={styles.buttonText}>{t("auth.login")}</Text>
+            )}
+          </TouchableOpacity>
+
+          <TouchableOpacity style={styles.signupLink} onPress={() => router.push("/signup")} disabled={loading}>
+            <Text style={styles.signupLinkText}>{t("auth.noAccount")}</Text>
+          </TouchableOpacity>
+        </View>
+      </ScrollView>
+    </KeyboardAvoidingView>
   );
 }
 
@@ -99,6 +114,9 @@ const styles = StyleSheet.create({
   container: {
     flex: 1,
     backgroundColor: "#F5F5F5",
+  },
+  scrollContent: {
+    flexGrow: 1,
     justifyContent: "center",
     padding: 24,
   },
@@ -140,17 +158,28 @@ const styles = StyleSheet.create({
     marginBottom: 16,
     backgroundColor: "#FAFAFA",
   },
-  otpInput: {
-    letterSpacing: 8,
-    textAlign: "center",
-    fontSize: 24,
+  passwordRow: {
+    position: "relative",
+  },
+  passwordInput: {
+    paddingRight: 70,
+  },
+  showButton: {
+    position: "absolute",
+    right: 12,
+    top: 16,
+  },
+  showButtonText: {
+    color: "#2E7D32",
+    fontWeight: "600",
+    fontSize: 14,
   },
   button: {
     backgroundColor: "#2E7D32",
     borderRadius: 12,
     padding: 16,
     alignItems: "center",
-    marginBottom: 12,
+    marginTop: 8,
   },
   buttonDisabled: {
     opacity: 0.7,
@@ -160,12 +189,13 @@ const styles = StyleSheet.create({
     fontSize: 16,
     fontWeight: "600",
   },
-  secondaryButton: {
+  signupLink: {
     alignItems: "center",
+    marginTop: 20,
   },
-  secondaryButtonText: {
+  signupLinkText: {
     color: "#2E7D32",
-    fontSize: 16,
-    fontWeight: "500",
+    fontSize: 15,
+    fontWeight: "600",
   },
 });

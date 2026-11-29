@@ -81,7 +81,7 @@ export default function SettingsScreen() {
           <Text style={styles.infoLabel}>Worker ID</Text>
           <Text style={styles.infoValue}>{worker.id}</Text>
           <Text style={styles.infoLabel}>Phone</Text>
-          <Text style={styles.infoValue}>{worker.phone}</Text>
+          <Text style={styles.infoValue}>{worker.phone || "—"}</Text>
           <Text style={styles.infoLabel}>Role</Text>
           <Text style={styles.infoValue}>{worker.role}</Text>
         </View>

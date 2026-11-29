@@ -85,8 +85,8 @@ export default function BeneficiaryScreen() {
               )}
               {visit.hemoglobin && <Text style={styles.hbText}>Hb: {visit.hemoglobin} g/dL</Text>}
               {visit.weight_kg && <Text style={styles.weightText}>Weight: {visit.weight_kg} kg</Text>}
-              {visit.symptoms?.length && <Text style={styles.symptomsText}>Symptoms: {visit.symptoms.join(", ")}</Text>}
-              {visit.vaccines_given?.length && <Text style={styles.vaccinesText}>Vaccines: {visit.vaccines_given.join(", ")}</Text>}
+              {(visit.symptoms?.length ?? 0) > 0 && <Text style={styles.symptomsText}>Symptoms: {visit.symptoms.join(", ")}</Text>}
+              {(visit.vaccines_given?.length ?? 0) > 0 && <Text style={styles.vaccinesText}>Vaccines: {visit.vaccines_given.join(", ")}</Text>}
             </View>
           ))}
         </>
