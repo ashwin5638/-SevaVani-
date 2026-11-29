@@ -35,10 +35,10 @@ async def _process_voice_note(note_id: uuid.UUID):
             await db.flush()
 
             stt = get_stt_provider()
-            async with get_s3_client() as s3:
-                key = voice_note.audio_url.replace(f"{settings.s3_endpoint}/{settings.s3_bucket}/", "")
-                response = await s3.get_object(Bucket=settings.s3_bucket, Key=key)
-                audio_bytes = await response["Body"].read()
+            s3 = get_s3_client()
+            key = voice_note.audio_url.replace(f"{settings.s3_endpoint}/{settings.s3_bucket}/", "")
+            response = s3.get_object(Bucket=settings.s3_bucket, Key=key)
+            audio_bytes = response["Body"].read()
 
             transcript_result = await stt.transcribe(
                 audio_bytes,

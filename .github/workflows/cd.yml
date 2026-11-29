@@ -1,0 +1,58 @@
+name: CD
+
+on:
+  push:
+    tags:
+      - "v*"
+  workflow_dispatch:
+    inputs:
+      environment:
+        description: "Deployment environment"
+        required: true
+        default: "staging"
+        type: choice
+        options:
+          - staging
+          - production
+
+jobs:
+  deploy-api:
+    runs-on: ubuntu-latest
+    environment: ${{ github.event.inputs.environment || 'staging' }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v3
+      - name: Build and push API image
+        run: |
+          docker build -t ghcr.io/${{ github.repository }}/api:${{ github.ref_name }} ./apps/api
+          docker push ghcr.io/${{ github.repository }}/api:${{ github.ref_name }}
+      - name: Deploy to server
+        if: github.event_name == 'push'
+        run: |
+          # Deploy via SSH or your preferred deployment method
+          echo "Deploying API to ${{ github.event.inputs.environment || 'staging' }}"
+
+  deploy-mobile:
+    runs-on: ubuntu-latest
+    environment: ${{ github.event.inputs.environment || 'staging' }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+          cache: "pnpm"
+      - uses: pnpm/action-setup@v2
+        with:
+          version: "9"
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+        working-directory: ./apps/mobile
+      - name: Build Android App Bundle
+        run: |
+          cd apps/mobile
+          npx expo prebuild --platform android
+          ./gradlew bundleRelease
+      - name: Upload to Play Console
+        if: github.event_name == 'push'
+        run: |
+          echo "Uploading to Play Console (${{ github.event.inputs.environment || 'staging' }})"
