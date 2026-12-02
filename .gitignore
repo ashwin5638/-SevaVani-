@@ -57,3 +57,6 @@ backup_*.sql
 backups/
 # Hallmark design artifacts
 .hallmark/
+
+# Brud tool state
+.brud/
