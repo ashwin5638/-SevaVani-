@@ -24,6 +24,48 @@ def test_extracted_visit_validation():
     assert extracted.next_visit.relative == "Friday"
 
 
+def test_iron_mention_does_not_infer_pregnancy():
+    data = {
+        "beneficiary_name": "Ram",
+        "ward": "4",
+        "beneficiary_type": "PREGNANT_WOMAN",
+        "bp": {"systolic": 140, "diastolic": 90},
+        "symptoms": ["fever", "dizziness"],
+        "ifa_tablets_given": 30,
+        "field_confidence": {"beneficiary_type": 0.9},
+    }
+
+    extracted = ExtractedVisit.model_validate(
+        data,
+        context={
+            "transcript": (
+                "VOD4 RAM has severe fever and has BP 140 by 90, dizziness "
+                "and iron tablet given"
+            )
+        },
+    )
+
+    assert extracted.beneficiary_type is None
+    assert "beneficiary_type" not in extracted.field_confidence
+    assert extracted.ifa_tablets_given == 30
+
+
+def test_explicit_pregnancy_with_iron_is_preserved():
+    data = {
+        "beneficiary_name": "Lakshmi",
+        "beneficiary_type": "PREGNANT_WOMAN",
+        "gestation_weeks": 28,
+        "ifa_tablets_given": 30,
+    }
+
+    extracted = ExtractedVisit.model_validate(
+        data,
+        context={"transcript": "Seventh month pregnancy, iron tablets given"},
+    )
+
+    assert extracted.beneficiary_type == "PREGNANT_WOMAN"
+
+
 def test_extracted_visit_to_visit_dict():
     extracted = ExtractedVisit(
         gestation_weeks=28,

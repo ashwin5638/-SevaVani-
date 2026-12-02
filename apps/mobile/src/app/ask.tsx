@@ -1,5 +1,6 @@
 import { useState, useEffect, useRef } from "react";
 import { View, Text, TouchableOpacity, StyleSheet, Alert, ActivityIndicator, ScrollView } from "react-native";
+import { SafeAreaView } from "react-native-safe-area-context";
 import { useTranslation } from "react-i18next";
 import {
   RecordingPresets,
@@ -10,6 +11,14 @@ import {
 import { randomUUID } from "expo-crypto";
 import { useHaptics } from "@/hooks/useHaptics";
 import { api } from "@/api/client";
+import { getApiErrorMessage } from "@/api/errors";
+
+const EXAMPLE_KEYS = [
+  "ask.exampleVaccines",
+  "ask.exampleVisits",
+  "ask.examplePregnant",
+  "ask.exampleAlerts",
+] as const;
 
 export default function AskScreen() {
   const { t } = useTranslation();
@@ -32,7 +41,7 @@ export default function AskScreen() {
     try {
       const permission = await requestRecordingPermissionsAsync();
       if (!permission.granted) {
-        Alert.alert(t("common.error"), "Microphone permission required");
+        Alert.alert(t("common.error"), t("ask.micPermission"));
         return;
       }
 
@@ -56,11 +65,8 @@ export default function AskScreen() {
           void stopRecording();
         }
       }, 1000);
-    } catch (error) {
-      Alert.alert(
-        t("common.error"),
-        `Failed to start recording: ${error instanceof Error ? error.message : String(error)}`
-      );
+    } catch {
+      Alert.alert(t("common.error"), t("ask.startFailed"));
     }
   };
 
@@ -82,12 +88,9 @@ export default function AskScreen() {
       const uri = recorder.uri;
       if (!uri) throw new Error("Recording URI unavailable");
       await processQuery(uri);
-    } catch (error) {
+    } catch {
       setProcessing(false);
-      Alert.alert(
-        t("common.error"),
-        `Failed to process recording: ${error instanceof Error ? error.message : String(error)}`
-      );
+      Alert.alert(t("common.error"), t("ask.processFailed"));
     }
   };
 
@@ -108,8 +111,8 @@ export default function AskScreen() {
       });
 
       setAnswer(res.data.answer_text);
-    } catch (error: any) {
-      Alert.alert(t("common.error"), error.response?.data?.error?.message || t("common.error"));
+    } catch (error) {
+      Alert.alert(t("common.error"), getApiErrorMessage(error, t("ask.queryFailed")));
     } finally {
       setProcessing(false);
     }
@@ -130,7 +133,7 @@ export default function AskScreen() {
   }, []);
 
   return (
-    <View style={styles.container}>
+    <SafeAreaView style={styles.container} edges={["top"]}>
       <View style={styles.header}>
         <Text style={styles.title}>{t("ask.title")}</Text>
       </View>
@@ -186,20 +189,19 @@ export default function AskScreen() {
         <View style={styles.examplesContainer}>
           <Text style={styles.examplesTitle}>{t("ask.examples")}</Text>
           <View style={styles.examplesList}>
-            {[
-              "Who has pending vaccines today?",
-              "Who has visits due this week?",
-              "List pregnant women in my area",
-              "Any high risk alerts?",
-            ].map((q, i) => (
-              <TouchableOpacity key={i} style={styles.exampleChip} onPress={() => setAnswer(q)}>
-                <Text style={styles.exampleChipText}>{q}</Text>
+            {EXAMPLE_KEYS.map(key => (
+              <TouchableOpacity
+                key={key}
+                style={styles.exampleChip}
+                onPress={() => setAnswer(t(key))}
+              >
+                <Text style={styles.exampleChipText}>{t(key)}</Text>
               </TouchableOpacity>
             ))}
           </View>
         </View>
       </ScrollView>
-    </View>
+    </SafeAreaView>
   );
 }
 

@@ -4,7 +4,7 @@ from sqlalchemy import select, func
 from datetime import date, timedelta
 from app.db.models.vaccination import Vaccination, VaccinationStatus
 from app.db.models.visit import Visit
-from app.db.models.beneficiary import Beneficiary
+from app.db.models.beneficiary import Beneficiary, BeneficiaryType
 from app.db.models.household import Household
 from app.db.models.worker import Worker
 from app.pipeline.providers.stt.factory import get_stt_provider
@@ -48,27 +48,33 @@ async def classify_and_answer(db: AsyncSession, worker: Worker, transcript: str)
 
 async def handle_vaccine_query(db: AsyncSession, worker: Worker, transcript: str) -> tuple[str, str]:
     today = date.today()
+    # Select the beneficiary name in the query instead of loading the
+    # Vaccination.beneficiary relationship later: async sessions cannot lazily
+    # load relationships outside greenlet_spawn, which caused a 500 here.
     result = await db.execute(
-        select(Vaccination)
-        .join(Beneficiary)
-        .join(Household)
+        select(
+            Vaccination.beneficiary_id,
+            Beneficiary.name,
+            Vaccination.vaccine,
+        )
+        .join(Beneficiary, Vaccination.beneficiary_id == Beneficiary.id)
+        .join(Household, Beneficiary.household_id == Household.id)
         .where(
             Household.worker_id == worker.id,
             Vaccination.status == VaccinationStatus.DUE,
             Vaccination.due_date <= today + timedelta(days=7),
         )
     )
-    due = result.scalars().all()
+    due = result.all()
 
     if not due:
         return "vaccine_query", "No vaccines due this week."
 
     by_beneficiary = {}
-    for v in due:
-        key = v.beneficiary_id
-        if key not in by_beneficiary:
-            by_beneficiary[key] = {"name": v.beneficiary.name, "vaccines": []}
-        by_beneficiary[key]["vaccines"].append(v.vaccine)
+    for beneficiary_id, name, vaccine in due:
+        if beneficiary_id not in by_beneficiary:
+            by_beneficiary[beneficiary_id] = {"name": name, "vaccines": []}
+        by_beneficiary[beneficiary_id]["vaccines"].append(vaccine)
 
     parts = []
     for info in by_beneficiary.values():
@@ -80,37 +86,48 @@ async def handle_vaccine_query(db: AsyncSession, worker: Worker, transcript: str
 async def handle_visit_query(db: AsyncSession, worker: Worker, transcript: str) -> tuple[str, str]:
     today = date.today()
     result = await db.execute(
-        select(Visit)
-        .join(Beneficiary)
-        .join(Household)
+        select(Beneficiary.name, Visit.next_visit_date)
+        .join(Beneficiary, Visit.beneficiary_id == Beneficiary.id)
+        .join(Household, Beneficiary.household_id == Household.id)
         .where(
             Household.worker_id == worker.id,
-            Visit.next_visit_date != None,
+            Visit.next_visit_date.is_not(None),
             Visit.next_visit_date <= today + timedelta(days=7),
         )
     )
-    due = result.scalars().all()
+    due = result.all()
 
     if not due:
         return "visit_query", "No visits due this week."
 
-    parts = [f"{v.beneficiary.name} on {v.next_visit_date.strftime('%A')}" for v in due]
+    parts = [f"{name} on {next_visit.strftime('%A')}" for name, next_visit in due]
     return "visit_query", f"Visits due this week: {'; '.join(parts)}"
 
 
 async def handle_pregnant_query(db: AsyncSession, worker: Worker, transcript: str) -> tuple[str, str]:
+    # Select only the columns needed. Beneficiary has no gestation_weeks column
+    # (that lives on Visit), and lazily loading relationships in an async
+    # session raises MissingGreenlet and surfaced as a generic 500.
     result = await db.execute(
-        select(Beneficiary)
-        .join(Household)
+        select(Beneficiary.name, Beneficiary.lmp_date, Beneficiary.edd)
+        .join(Household, Beneficiary.household_id == Household.id)
         .where(
             Household.worker_id == worker.id,
-            Beneficiary.type == "PREGNANT_WOMAN",
+            Beneficiary.type == BeneficiaryType.PREGNANT_WOMAN,
         )
     )
-    pregnant = result.scalars().all()
+    pregnant = result.all()
 
     if not pregnant:
         return "pregnant_query", "No pregnant women in your area."
 
-    parts = [f"{p.name} ({p.gestation_weeks or '?'} weeks)" for p in pregnant]
+    today = date.today()
+    parts = []
+    for name, lmp_date, edd in pregnant:
+        weeks = None
+        if lmp_date:
+            weeks = (today - lmp_date).days // 7
+        elif edd:
+            weeks = 40 - (edd - today).days // 7
+        parts.append(f"{name} ({weeks} weeks)" if weeks and 1 <= weeks <= 42 else name)
     return "pregnant_query", f"Pregnant women: {'; '.join(parts)}"

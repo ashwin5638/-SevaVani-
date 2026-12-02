@@ -1,16 +1,21 @@
 import uuid
 from datetime import datetime, timezone
-from typing import Optional
+from typing import TYPE_CHECKING, Optional
 from sqlalchemy import String, Text, Integer, DateTime, ForeignKey, Enum as SQLEnum, JSON, Numeric, Index
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 from app.db.base import Base
 import enum
+
+if TYPE_CHECKING:
+    from app.db.models.visit import Visit
+    from app.db.models.worker import Worker
 
 
 class VoiceNoteStatus(str, enum.Enum):
     UPLOADED = "UPLOADED"
     TRANSCRIBED = "TRANSCRIBED"
     EXTRACTED = "EXTRACTED"
+    PENDING_REVIEW = "PENDING_REVIEW"
     CONFIRMED = "CONFIRMED"
     FAILED = "FAILED"
 

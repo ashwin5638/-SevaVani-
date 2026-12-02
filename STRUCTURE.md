@@ -221,7 +221,7 @@ sevavani/
 │       │   │   └── evaluate.py       # pure function: vitals -> alerts
 │       │   ├── pipeline/             # Celery background processing
 │       │   │   ├── celery_app.py
-│       │   │   ├── tasks.py          # chain: transcribe -> extract -> persist -> risk -> remind
+│   │   │   ├── tasks.py          # transcribe -> extract -> match; risk runs after confirmation
 │       │   │   └── providers/
 │       │   │       ├── stt/
 │       │   │       │   ├── base.py           # STTProvider interface
@@ -301,7 +301,7 @@ CREATE TABLE voice_notes (
   audio_url TEXT, duration_sec INT,
   language_detected TEXT,
   transcript TEXT,
-  status TEXT CHECK (status IN ('UPLOADED','TRANSCRIBED','EXTRACTED','CONFIRMED','FAILED')),
+  status TEXT CHECK (status IN ('UPLOADED','TRANSCRIBED','EXTRACTED','PENDING_REVIEW','CONFIRMED','FAILED')),
   extraction_json JSONB, confidence NUMERIC,
   recorded_at TIMESTAMPTZ, created_at TIMESTAMPTZ DEFAULT now()
 );
@@ -383,12 +383,14 @@ PostgreSQL runs in the `postgres` Docker container (see section 10.2). In the Py
 | GET | `/v1/auth/me` | Current worker profile |
 | POST | `/v1/devices` | Register FCM token |
 | POST | `/v1/voice-notes` | Upload audio (multipart) with client-generated UUID (idempotent) |
-| GET | `/v1/voice-notes/{id}` | Processing status, transcript, extraction, alerts |
-| POST | `/v1/voice-notes/{id}/confirm` | Worker confirms or edits extracted data |
+| GET | `/v1/voice-notes` | List the logged-in worker's notes; filter with `?status=PENDING_REVIEW` |
+| GET | `/v1/voice-notes/{id}` | Processing status, transcript, extraction, beneficiary match candidates |
+| POST | `/v1/voice-notes/{id}/confirm` | Confirm with an existing beneficiary or an explicitly created beneficiary |
 | POST | `/v1/voice-query` | Upload a spoken question, get answer text + data |
 | GET | `/v1/households?ward=` | Households of the logged-in worker |
 | GET | `/v1/beneficiaries/{id}` | MCH card: visits, BP trend, vaccines |
 | GET | `/v1/tasks/today` | Due visits and vaccines |
+| GET | `/v1/visits?date=today` | Confirmed visits completed today with beneficiary names |
 | GET | `/v1/alerts?status=open` | Open high-risk alerts |
 | POST | `/v1/alerts/{id}/ack` | Acknowledge alert / referral done |
 | POST | `/v1/summaries` | Submit shift summary |

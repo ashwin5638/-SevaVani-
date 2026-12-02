@@ -31,14 +31,17 @@ class ClaudeExtractor:
         if not tool_use:
             raise ValueError("No tool use in response")
 
-        return ExtractedVisit.model_validate(tool_use.input)
+        return ExtractedVisit.model_validate(
+            tool_use.input, context={"transcript": transcript}
+        )
 
     def _get_system_prompt(self) -> str:
         return """You are a medical data extraction assistant for ASHA workers in India.
-Extract structured visit data from voice transcripts. 
+Extract structured visit data from voice transcripts.
 
 Rules:
 - Never invent values. Return null when unsure.
+- Set beneficiary_type only when explicitly stated in the transcript. Never infer PREGNANT_WOMAN from iron/IFA tablets, anaemia, BP, dizziness or other medicines; leave it null for the worker to confirm.
 - Convert spoken number words to digits (e.g., "seventh month" -> 28 weeks).
 - Keep names in original script plus transliteration.
 - BP format: "140 by 90" -> systolic: 140, diastolic: 90.

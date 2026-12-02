@@ -54,7 +54,18 @@ export default function HomeScreen() {
     enabled: hydrated && isInitialized && !!worker,
     queryKey: ['visits', 'today'],
     queryFn: async () => {
-      const res = await api.get('/v1/visits', { params: { limit: 10 } });
+      const res = await api.get('/v1/visits', { params: { date: 'today', limit: 10 } });
+      return res.data;
+    },
+  });
+
+  const { data: pendingReview } = useQuery({
+    enabled: hydrated && isInitialized && !!worker,
+    queryKey: ['voiceNotes', 'pendingReview'],
+    queryFn: async () => {
+      const res = await api.get('/v1/voice-notes', {
+        params: { status: 'PENDING_REVIEW' },
+      });
       return res.data;
     },
   });
@@ -73,6 +84,8 @@ export default function HomeScreen() {
       await Promise.all([
         queryClient.invalidateQueries({ queryKey: ['tasks'] }),
         queryClient.invalidateQueries({ queryKey: ['visits'] }),
+        queryClient.invalidateQueries({ queryKey: ['voiceNotes'] }),
+        queryClient.invalidateQueries({ queryKey: ['alerts'] }),
       ]);
     } finally {
       setRefreshing(false);
@@ -110,6 +123,28 @@ export default function HomeScreen() {
           <Text style={styles.welcome}>{t('home.welcome', { name: worker.name })}</Text>
         </View>
 
+        {(pendingReview?.length ?? 0) > 0 && (
+          <View style={styles.pendingReviewCard}>
+            <Text style={styles.pendingReviewTitle}>
+              {t('home.pendingReview', { count: pendingReview.length })}
+            </Text>
+            {pendingReview.map((note: any) => (
+              <TouchableOpacity
+                key={note.id}
+                style={styles.pendingReviewRow}
+                onPress={() => router.push(`/review/${note.id}`)}
+                accessibilityRole="button"
+                activeOpacity={0.75}
+              >
+                <Text style={styles.pendingReviewText} numberOfLines={2}>
+                  {note.transcript || t('review.needsName')}
+                </Text>
+                <Text style={styles.pendingReviewAction}>{t('review.open')}</Text>
+              </TouchableOpacity>
+            ))}
+          </View>
+        )}
+
         <View style={styles.recordPanel}>
           <Text style={styles.recordLabel}>{t('home.tapToRecord')}</Text>
           <MicButton
@@ -120,7 +155,7 @@ export default function HomeScreen() {
         </View>
 
         <View style={styles.section}>
-          <Text style={styles.sectionTitle}>{t('tasks.title')}</Text>
+          <Text style={styles.sectionTitle}>{t('home.dueToday')}</Text>
           {tasksLoading ? (
             <ListSkeleton />
           ) : tasksError && !tasks ? (
@@ -181,51 +216,53 @@ export default function HomeScreen() {
             </View>
           ) : (
             <View style={styles.messageSurface}>
-              <Text style={styles.emptyText}>{t('home.noVisits')}</Text>
+              <Text style={styles.emptyText}>{t('home.nothingDueToday')}</Text>
             </View>
           )}
         </View>
 
-        {(visitsLoading || visitsError || (visits?.length ?? 0) > 0) && (
-          <View style={styles.section}>
-            <Text style={styles.sectionTitle}>{t('home.todayVisits')}</Text>
-            {visitsLoading ? (
-              <ListSkeleton />
-            ) : visitsError && !visits ? (
-              <View style={styles.messageSurface}>
-                <Text style={styles.emptyText}>{t('common.error')}</Text>
-              </View>
-            ) : (
-              <View style={styles.listSurface}>
-                {visits?.map((v: any) => (
-                  <TouchableOpacity
-                    key={v.id}
-                    style={[styles.listRow, focusedRow === `visit-${v.id}` && styles.focusedRow]}
-                    onPress={() => router.push(`/beneficiary/${v.beneficiary_id}`)}
-                    onFocus={() => setFocusedRow(`visit-${v.id}`)}
-                    onBlur={() =>
-                      setFocusedRow(current => (current === `visit-${v.id}` ? null : current))
-                    }
-                    accessibilityRole="button"
-                    activeOpacity={0.75}
-                  >
-                    <Text style={styles.visitName}>{v.beneficiary_name}</Text>
-                    <View style={styles.visitDetails}>
-                      {v.gestation_weeks ? (
-                        <Text style={styles.visitDetail}>{v.gestation_weeks} weeks</Text>
-                      ) : null}
-                      {v.bp_systolic && v.bp_diastolic ? (
-                        <Text style={styles.visitDetail}>
-                          BP {v.bp_systolic}/{v.bp_diastolic}
-                        </Text>
-                      ) : null}
-                    </View>
-                  </TouchableOpacity>
-                ))}
-              </View>
-            )}
-          </View>
-        )}
+        <View style={styles.section}>
+          <Text style={styles.sectionTitle}>{t('home.doneToday')}</Text>
+          {visitsLoading ? (
+            <ListSkeleton />
+          ) : visitsError && !visits ? (
+            <View style={styles.messageSurface}>
+              <Text style={styles.emptyText}>{t('common.error')}</Text>
+            </View>
+          ) : (visits?.length ?? 0) > 0 ? (
+            <View style={styles.listSurface}>
+              {visits?.map((v: any) => (
+                <TouchableOpacity
+                  key={v.id}
+                  style={[styles.listRow, focusedRow === `visit-${v.id}` && styles.focusedRow]}
+                  onPress={() => router.push(`/beneficiary/${v.beneficiary_id}`)}
+                  onFocus={() => setFocusedRow(`visit-${v.id}`)}
+                  onBlur={() =>
+                    setFocusedRow(current => (current === `visit-${v.id}` ? null : current))
+                  }
+                  accessibilityRole="button"
+                  activeOpacity={0.75}
+                >
+                  <Text style={styles.visitName}>{v.beneficiary_name}</Text>
+                  <View style={styles.visitDetails}>
+                    {v.gestation_weeks ? (
+                      <Text style={styles.visitDetail}>{v.gestation_weeks} weeks</Text>
+                    ) : null}
+                    {v.bp_systolic && v.bp_diastolic ? (
+                      <Text style={styles.visitDetail}>
+                        BP {v.bp_systolic}/{v.bp_diastolic}
+                      </Text>
+                    ) : null}
+                  </View>
+                </TouchableOpacity>
+              ))}
+            </View>
+          ) : (
+            <View style={styles.messageSurface}>
+              <Text style={styles.emptyText}>{t('home.noVisitsCompletedToday')}</Text>
+            </View>
+          )}
+        </View>
 
         <TouchableOpacity
           style={[styles.askButton, focusedRow === 'ask' && styles.focusedAskButton]}
@@ -295,6 +332,33 @@ const styles = StyleSheet.create({
     color: colors.text.primary,
   },
   section: { marginBottom: spacing.lg },
+  pendingReviewCard: {
+    marginBottom: spacing.lg,
+    padding: spacing.md,
+    backgroundColor: colors.surface,
+    borderRadius: borderRadius.lg,
+    borderWidth: 1,
+    borderColor: colors.warning[500],
+  },
+  pendingReviewTitle: {
+    marginBottom: spacing.xs,
+    fontSize: 17,
+    lineHeight: 23,
+    fontWeight: '700',
+    color: colors.text.primary,
+  },
+  pendingReviewRow: {
+    minHeight: 48,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: spacing.sm,
+    paddingVertical: spacing.xs,
+    borderTopWidth: StyleSheet.hairlineWidth,
+    borderTopColor: colors.border,
+  },
+  pendingReviewText: { flex: 1, fontSize: 14, lineHeight: 20, color: colors.text.secondary },
+  pendingReviewAction: { color: colors.primary[700], fontSize: 14, fontWeight: '600' },
   sectionTitle: {
     fontSize: 18,
     lineHeight: 24,
